@@ -57,6 +57,50 @@ export function saveFont(storage, index, font) {
 
 export const loadFont = (storage, id) => read(storage, FONT_PREFIX + id);
 
+// --- Backups: every saved font in a single .json file ---
+// rescate/index.html writes this same format.
+const BACKUP_FORMAT = "experimental-letters-backup";
+
+const isProject = (data) => data?.format === "experimental-letters" || Array.isArray(data?.filled);
+
+// `openFont` is the one in memory, which may be newer than the saved copy
+// (e.g. when storage is full).
+export function createBackup(storage, index, openFont) {
+  const fonts = index.fonts.flatMap(({ id, updated }) => {
+    const font = id === index.active ? openFont : loadFont(storage, id);
+    return font ? [{ updated, font }] : [];
+  });
+  if (openFont && !index.fonts.some((f) => f.id === index.active)) fonts.unshift({ updated: Date.now(), font: openFont });
+  return { format: BACKUP_FORMAT, exported: new Date().toISOString(), fonts };
+}
+
+// The fonts in an opened .json file, as [{ font, updated }]: all of a
+// backup's, or the single one of a project file. Empty if it's neither.
+export function fontsInFile(data) {
+  const list = data?.format === BACKUP_FORMAT ? data.fonts : [{ font: data }];
+  return Array.isArray(list) ? list.filter((item) => isProject(item?.font)) : [];
+}
+
+// Adds fonts to the library as new ones, leaving the open one as it is.
+// Returns how many fit in storage.
+export function addFonts(storage, index, items) {
+  let added = 0;
+  for (const { font, updated } of items) {
+    const id = newId();
+    const fonts = [...index.fonts, { id, name: fontName(font), updated: updated ?? Date.now() }];
+    try {
+      storage.setItem(FONT_PREFIX + id, JSON.stringify(font));
+      storage.setItem(INDEX_KEY, JSON.stringify({ ...index, fonts }));
+    } catch {
+      try { storage.removeItem(FONT_PREFIX + id); } catch {}
+      break;
+    }
+    index.fonts = fonts;
+    added++;
+  }
+  return added;
+}
+
 export function deleteFont(storage, index, id) {
   index.fonts = index.fonts.filter((f) => f.id !== id);
   try {

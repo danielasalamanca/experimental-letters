@@ -31,7 +31,7 @@ const when = (time) => {
   return `${day} · ${hour}`;
 };
 
-export function initHome({ grid, empty, getLibrary, getFont, onOpen, onDuplicate, onDelete }) {
+export function initHome({ grid, empty, getLibrary, getFont, onOpen, onDuplicate, onDownload, onDelete }) {
   // The previews are redrawn only when a font has been saved again.
   const previews = new Map(); // id -> { key, html }
 
@@ -84,12 +84,17 @@ export function initHome({ grid, empty, getLibrary, getFont, onOpen, onDuplicate
     dup.type = "button";
     dup.textContent = "Duplicar";
     dup.addEventListener("click", () => onDuplicate(entry.id));
+    const save = document.createElement("button");
+    save.type = "button";
+    save.textContent = "Descargar";
+    save.title = "Descarga esta tipografía como archivo .json";
+    save.addEventListener("click", () => onDownload(entry.id));
     const del = document.createElement("button");
     del.type = "button";
     del.className = "danger";
     del.textContent = "Eliminar";
     del.addEventListener("click", () => onDelete(entry.id));
-    actions.append(dup, del);
+    actions.append(save, dup, del);
     node.append(open, meta, actions);
     return node;
   }

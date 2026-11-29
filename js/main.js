@@ -10,7 +10,9 @@ import {
 } from "./model.js";
 import { GROUPS, CHARSET, DINGBAT_GROUPS, glyphName, codepoint, alternateOf, baseChar, caseOf, isDingbat, parseDingbat } from "./charset.js";
 import { drawGlyph, el, SVG_NS, contoursToPath } from "./render.js";
-import { openLibrary, saveFont, loadFont, deleteFont, newId, fontName } from "./library.js";
+import {
+  openLibrary, saveFont, loadFont, deleteFont, newId, fontName, createBackup, fontsInFile, addFonts,
+} from "./library.js";
 import { initHome } from "./home.js";
 import { History } from "./history.js";
 import { initExport, baseName, downloadBlob, syncExportKinds } from "./export.js";
@@ -4224,9 +4226,25 @@ function syncMeta() {
   for (const [id, field] of Object.entries(META_FIELDS)) $(id).value = font.meta[field];
 }
 
-$("saveProject").addEventListener("click", () => {
-  downloadBlob(new Blob([JSON.stringify(font, null, 2)], { type: "application/json" }), `${baseName(font)}.json`);
+const downloadJson = (data, name) =>
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `${name}.json`);
+
+function downloadProject(data) {
+  downloadJson(data, baseName(data));
   toast("Proyecto guardado como archivo .json");
+}
+
+$("saveProject").addEventListener("click", () => downloadProject(font));
+
+// Every saved font in one file; "Abrir archivo .json" brings them all back.
+$("homeBackup").addEventListener("click", () => {
+  persistNow();
+  const backup = createBackup(storage, library, font);
+  const n = backup.fonts.length;
+  const d = new Date();
+  const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, "0")).join("-");
+  downloadJson(backup, `ExperimentalLetters-respaldo-${day}`);
+  toast(`Respaldo con ${n} tipografía${n === 1 ? "" : "s"} descargado`);
 });
 
 $("openProject").addEventListener("click", () => $("projectFile").click());
@@ -4242,15 +4260,30 @@ $("projectFile").addEventListener("change", async (e) => {
     toast("No se pudo leer el archivo: no es un JSON válido.");
     return;
   }
-  const isProject = data?.format === "experimental-letters" || Array.isArray(data?.filled);
-  if (!isProject) {
+  const found = fontsInFile(data);
+  if (!found.length) {
     toast("Ese archivo no es un proyecto de Experimental Letters.");
+    return;
+  }
+  if (found[0].font !== data) {
+    restoreBackup(found);
     return;
   }
   switchTo(newId(), normalizeFont(data));
   goTo("editor");
   toast(`«${fontName(font)}» se abrió como una tipografía nueva de tu biblioteca`);
 });
+
+function restoreBackup(found) {
+  persistNow();
+  const items = found.map(({ font: data, updated }) => ({ font: normalizeFont(data), updated }));
+  const added = addFonts(storage, library, items);
+  goTo("home");
+  syncLibrary();
+  toast(added < items.length
+    ? `Solo cupieron ${added} de ${items.length} tipografías en el navegador. Guarda el archivo.`
+    : added === 1 ? "Se recuperó 1 tipografía del respaldo" : `Se recuperaron ${added} tipografías del respaldo`);
+}
 
 // --- Library: Nueva, Guardar, Duplicar, Eliminar and switching fonts ---
 let librarySignature = "";
@@ -4655,6 +4688,11 @@ const homeView = initHome({
     persistNow();
     homeView.render();
     toast(`«${fontName(copy)}» creada; el original sigue guardado`);
+  },
+  onDownload: (id) => {
+    const data = id === library.active ? font : loadFont(storage, id);
+    if (!data) { toast("No se pudo descargar esa tipografía."); return; }
+    downloadProject(normalizeFont(JSON.parse(JSON.stringify(data))));
   },
   onDelete: removeFont,
 });

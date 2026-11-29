@@ -14,7 +14,7 @@ grilla:
   queda entre cuatro círculos vecinos; la curvatura de esos círculos define el
   carácter de la letra.
 
-**Abrir el editor:** https://danielasalamanca.github.io/experimental-letters/
+**Abrir el editor:** https://experimental-letters.danielasalamanca.cl/
 
 ## Cómo está organizada
 
@@ -395,6 +395,15 @@ el dibujo, y uno **grueso** (ExtraBold por defecto). Los pesos intermedios
   metadatos y preferencias), para respaldar o llevar la tipografía a otro
   computador o navegador. **Abrir .json** la agrega como una tipografía nueva
   de la lista, sin reemplazar la que tenías abierta.
+- **Respaldo de todo** (en el inicio): **Descargar respaldo** guarda todas
+  tus tipografías en un solo .json. **Abrir archivo .json** las recupera todas,
+  sumándolas a las que ya tengas. En cada tarjeta, **Descargar** guarda solo
+  esa. Las tipografías viven en el navegador y en la dirección del editor: si
+  cambia cualquiera de los dos, no aparecen solas.
+- **Dirección anterior:** `rescate/index.html` es una página aparte para
+  descargar las tipografías hechas en `danielasalamanca.github.io`. Solo sirve
+  si se publica en esa dirección, en una ruta que no redirija al dominio nuevo
+  (por ejemplo, desde otro repositorio con GitHub Pages).
 - **Exportar fuente (.otf)**: genera una fuente OpenType instalable (doble
   clic en el archivo) para usar en Illustrator, InDesign, etc.
   - Cada glifo se convierte en contornos cerrados, sin superposiciones y con

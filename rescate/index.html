@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recuperar tipografías · Experimental Letters</title>
+  <style>
+    body { max-width: 34rem; margin: 0 auto; padding: 3rem 1.25rem; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
+    h1 { font-size: 1.5rem; line-height: 1.2; }
+    button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: #111; color: #fff; font: inherit; cursor: pointer; }
+    a { color: inherit; }
+  </style>
+</head>
+<body>
+  <!-- Rescue page for the editor's old address. Browser storage belongs to the
+       address, so this has to be published on the old one
+       (danielasalamanca.github.io, under any path that doesn't redirect to the
+       new domain). It is self-contained and only reads. The file it downloads
+       is the backup format of js/library.js. -->
+  <h1>Recupera tus tipografías</h1>
+  <p>Experimental Letters cambió de dirección. Las tipografías que dibujaste en la dirección anterior siguen guardadas en tu navegador. Descárgalas aquí.</p>
+  <p id="status" role="status"></p>
+  <ul id="list"></ul>
+  <p><button id="download" type="button" hidden>Descargar mis tipografías</button></p>
+  <ol id="steps" hidden>
+    <li>Descarga el archivo.</li>
+    <li>Abre <a href="https://experimental-letters.danielasalamanca.cl/">el editor en su dirección nueva</a>.</li>
+    <li>Elige <strong>Abrir archivo .json</strong> y selecciona el archivo descargado.</li>
+  </ol>
+  <script>
+    (() => {
+      const read = (key) => {
+        try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+      };
+      const index = read("experimental-letters:library");
+      const updated = new Map((index?.fonts ?? []).map((f) => ["experimental-letters:font:" + f.id, f.updated]));
+      let keys = [];
+      try { keys = Object.keys(localStorage).filter((k) => k.startsWith("experimental-letters:font:")); } catch {}
+      // The single-font versions, only if the browser never moved to the library.
+      if (!keys.length) keys = ["experimental-letters:v2", "experimental-letters"].filter(read).slice(0, 1);
+      const fonts = keys.map((k) => ({ updated: updated.get(k), font: read(k) })).filter((item) => item.font);
+
+      const status = document.getElementById("status");
+      if (!fonts.length) {
+        status.textContent = "En este navegador no hay tipografías guardadas en la dirección anterior. Prueba en el navegador y el computador donde las dibujaste.";
+        return;
+      }
+      status.textContent = fonts.length === 1 ? "Encontramos 1 tipografía:" : `Encontramos ${fonts.length} tipografías:`;
+      document.getElementById("list").append(...fonts.map(({ font }) => {
+        const li = document.createElement("li");
+        li.textContent = font.meta?.family || "Sin nombre";
+        return li;
+      }));
+      const button = document.getElementById("download");
+      button.hidden = false;
+      document.getElementById("steps").hidden = false;
+      button.addEventListener("click", () => {
+        const backup = { format: "experimental-letters-backup", exported: new Date().toISOString(), fonts };
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
+        a.download = "ExperimentalLetters-respaldo.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      });
+    })();
+  </script>
+</body>
+</html>
