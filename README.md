@@ -402,8 +402,10 @@ el dibujo, y uno **grueso** (ExtraBold por defecto). Los pesos intermedios
   cambia cualquiera de los dos, no aparecen solas.
 - **Dirección anterior:** `rescate/index.html` es una página aparte para
   descargar las tipografías hechas en `danielasalamanca.github.io`. Solo sirve
-  si se publica en esa dirección, en una ruta que no redirija al dominio nuevo
-  (por ejemplo, desde otro repositorio con GitHub Pages).
+  si se publica en esa dirección: está en
+  https://danielasalamanca.github.io/recuperar-letras/, desde el repositorio
+  `recuperar-letras`, que tiene una copia del archivo (si lo cambias, cópialo
+  allá). El inicio del editor enlaza a esa página.
 - **Exportar fuente (.otf)**: genera una fuente OpenType instalable (doble
   clic en el archivo) para usar en Illustrator, InDesign, etc.
   - Cada glifo se convierte en contornos cerrados, sin superposiciones y con
