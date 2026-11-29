@@ -388,11 +388,14 @@ body.master-bold .board-card { box-shadow: 0 0 0 2px var(--fg); }
 #boardInfo { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
 /* Hints of the active tool, under the title (only while one is showing). */
 /* Floats over the board's top left: a hint that changes while drawing must
-   not resize the board under the pointer. */
+   not resize the board under the pointer. It fades out so it doesn't stay on
+   top of the letter. */
 .board-hints {
   position: absolute; top: 58px; left: 24px; z-index: 1; max-width: min(300px, 28%);
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none;
+  transition: opacity .3s, visibility .3s;
 }
+.board-hints.gone { opacity: 0; visibility: hidden; }
 .board-hints:not(:has(.hint-inline:not([hidden]):not(:empty))) { display: none; }
 .board-hints .hint-inline { text-align: left; font-size: 12.5px; padding: 3px 10px; border-radius: 12px; background: var(--bg); }
 .board-hints .hint-inline:empty { display: none; }

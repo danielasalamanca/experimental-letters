@@ -571,6 +571,23 @@ let clipboard = null;
 let action = null;           // the drag in progress
 let spaceDown = false;
 
+// The tool's hint floats over the letter, so it only stays for a while: until
+// the board is touched or a few seconds go by.
+const HINT_TIME = 6000;
+let hintKey = null;
+let hintTimer = null;
+
+function showHints() {
+  clearTimeout(hintTimer);
+  document.querySelector(".board-hints").classList.remove("gone");
+  hintTimer = setTimeout(hideHints, HINT_TIME);
+}
+
+function hideHints() {
+  clearTimeout(hintTimer);
+  document.querySelector(".board-hints").classList.add("gone");
+}
+
 function setTool(next) {
   floating = null;
   polyDraft = null;
@@ -620,6 +637,11 @@ function setTool(next) {
   $("cornerHint").hidden = tool !== "corner";
   $("pieceHint").hidden = tool !== "piece";
   board.dataset.tool = tool;
+  // Not on every call: changing letters keeps the tool and must not bring it back.
+  if (hintKey !== `${tool} ${master}`) {
+    hintKey = `${tool} ${master}`;
+    showHints();
+  }
   render(null);
 }
 
@@ -828,6 +850,7 @@ function drawComponentBox(layer) {
 }
 
 board.addEventListener("pointerdown", (evt) => {
+  hideHints();
   if (evt.button === 1 || (evt.button === 0 && spaceDown)) {
     evt.preventDefault();
     const box = zoomBox ?? fitBox;
@@ -2824,6 +2847,7 @@ $("toolPiece").addEventListener("click", () => setTool("piece"));
 $("toolPen").addEventListener("click", () => setTool("pen"));
 $("toolNodes").addEventListener("click", () => setTool("nodes"));
 $("toolMove").addEventListener("click", () => setTool("move"));
+for (const id of ["toolCorner", "toolPiece", "toolPen", "toolPoly"]) $(id).addEventListener("click", showHints);
 $("nodeAdd").addEventListener("click", () => setNodeAdd(!nodeAddMode));
 $("shapeRect").addEventListener("click", () => setShapeMode(shapeMode === "rect" ? null : "rect"));
 $("shapeEllipse").addEventListener("click", () => setShapeMode(shapeMode === "ellipse" ? null : "ellipse"));
