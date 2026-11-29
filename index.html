@@ -6,11 +6,11 @@
   <title>Experimental Letters</title>
   <!-- Black icon on light systems, acid icon on dark ones. Swapped by script:
        not every browser honors `media` on icons (Safari ignores it). -->
-  <link rel="icon" type="image/png" href="favicon-light.png?v=125" id="favicon">
+  <link rel="icon" type="image/png" href="favicon-light.png?v=126" id="favicon">
   <script>
     (() => {
       const dark = matchMedia("(prefers-color-scheme: dark)");
-      const set = () => { document.getElementById("favicon").href = dark.matches ? "favicon.png?v=125" : "favicon-light.png?v=125"; };
+      const set = () => { document.getElementById("favicon").href = dark.matches ? "favicon.png?v=126" : "favicon-light.png?v=126"; };
       set();
       dark.addEventListener("change", set);
     })();
@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&family=Familjen+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
-  <link rel="stylesheet" href="style.css?v=125">
+  <link rel="stylesheet" href="style.css?v=126">
 </head>
 <body>
   <script>document.body.dataset.view = location.hash === "#editor" ? "editor" : "home";</script>
@@ -42,7 +42,7 @@
 
   <main class="home" id="home" aria-label="Inicio">
     <div class="home-head">
-      <h1 class="brand"><img class="wordmark" src="img/wordmark.svg?v=125" width="461" height="33" alt="Experimental Letters"></h1>
+      <h1 class="brand"><img class="wordmark" src="img/wordmark.svg?v=126" width="461" height="33" alt="Experimental Letters"></h1>
       <div class="home-actions">
         <button id="newFont" type="button" class="primary" title="Empieza una tipografía nueva; las demás quedan guardadas">+ Nueva tipografía</button>
         <button id="homeOpen" type="button" title="Abre un proyecto .json como una tipografía nueva de tu biblioteca">Abrir archivo .json</button>
@@ -631,6 +631,19 @@
     </form>
   </dialog>
 
+  <dialog id="movedDialog" class="help">
+    <form method="dialog">
+      <h3>Cambiamos de dirección</h3>
+      <p>Experimental Letters ahora está en <strong>experimental-letters.danielasalamanca.cl</strong>. Las tipografías que dibujaste en la dirección anterior no aparecen solas aquí.</p>
+      <p>Para recuperarlas, descárgalas desde el enlace y luego ábrelas con <em>Abrir archivo .json</em>, en el inicio.</p>
+      <p><a href="https://danielasalamanca.github.io/recuperar-letras/" target="_blank" rel="noopener">Recuperar mis tipografías</a></p>
+      <div class="buttons end">
+        <button value="never" class="ghost">No volver a mostrar</button>
+        <button value="close" class="primary" autofocus>Cerrar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="confirmDialog">
     <form method="dialog">
       <h3 id="confirmTitle"></h3>
@@ -657,32 +670,32 @@
   <script type="importmap">
     {
       "imports": {
-        "./js/autokern.js": "./js/autokern.js?v=125",
-        "./js/charset.js": "./js/charset.js?v=125",
-        "./js/geometry.js": "./js/geometry.js?v=125",
-        "./js/model.js": "./js/model.js?v=125",
-        "./js/render.js": "./js/render.js?v=125",
-        "./js/tools.js": "./js/tools.js?v=125",
-        "./js/library.js": "./js/library.js?v=125",
-        "./js/history.js": "./js/history.js?v=125",
-        "./js/pieces.js": "./js/pieces.js?v=125",
-        "./js/serifs.js": "./js/serifs.js?v=125",
-        "./js/nodes.js": "./js/nodes.js?v=125",
-        "./js/shapes.js": "./js/shapes.js?v=125",
-        "./js/vendor/clipper.js": "./js/vendor/clipper.js?v=125",
-        "./js/outline.js": "./js/outline.js?v=125",
-        "./js/otf.js": "./js/otf.js?v=125",
-        "./js/masters.js": "./js/masters.js?v=125",
-        "./js/variable.js": "./js/variable.js?v=125",
-        "./js/woff.js": "./js/woff.js?v=125",
-        "./js/export.js": "./js/export.js?v=125",
-        "./js/testbar.js": "./js/testbar.js?v=125",
-        "./js/guide.js": "./js/guide.js?v=125",
-        "./js/home.js": "./js/home.js?v=125",
-        "./js/vendor/opentype.min.js": "./js/vendor/opentype.min.js?v=125"
+        "./js/autokern.js": "./js/autokern.js?v=126",
+        "./js/charset.js": "./js/charset.js?v=126",
+        "./js/geometry.js": "./js/geometry.js?v=126",
+        "./js/model.js": "./js/model.js?v=126",
+        "./js/render.js": "./js/render.js?v=126",
+        "./js/tools.js": "./js/tools.js?v=126",
+        "./js/library.js": "./js/library.js?v=126",
+        "./js/history.js": "./js/history.js?v=126",
+        "./js/pieces.js": "./js/pieces.js?v=126",
+        "./js/serifs.js": "./js/serifs.js?v=126",
+        "./js/nodes.js": "./js/nodes.js?v=126",
+        "./js/shapes.js": "./js/shapes.js?v=126",
+        "./js/vendor/clipper.js": "./js/vendor/clipper.js?v=126",
+        "./js/outline.js": "./js/outline.js?v=126",
+        "./js/otf.js": "./js/otf.js?v=126",
+        "./js/masters.js": "./js/masters.js?v=126",
+        "./js/variable.js": "./js/variable.js?v=126",
+        "./js/woff.js": "./js/woff.js?v=126",
+        "./js/export.js": "./js/export.js?v=126",
+        "./js/testbar.js": "./js/testbar.js?v=126",
+        "./js/guide.js": "./js/guide.js?v=126",
+        "./js/home.js": "./js/home.js?v=126",
+        "./js/vendor/opentype.min.js": "./js/vendor/opentype.min.js?v=126"
       }
     }
   </script>
-  <script type="module" src="js/main.js?v=125"></script>
+  <script type="module" src="js/main.js?v=126"></script>
 </body>
 </html>

@@ -202,7 +202,7 @@ body:not([data-view="home"]) .home { display: none; }
 .home-card-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 14px; }
 .home-card-actions button { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .home-note { margin-top: 24px; }
-.home a { color: var(--fg); text-underline-offset: 3px; }
+.home a, dialog a { color: var(--fg); text-underline-offset: 3px; }
 
 /* ---------- Layout ---------- */
 .app {

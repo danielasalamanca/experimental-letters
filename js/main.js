@@ -4577,6 +4577,16 @@ document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("clic
 }));
 try { if (localStorage.getItem(PANEL_KEY) === "font") showPanel("font"); } catch {}
 
+// The editor changed address: say so on opening, until asked not to.
+const MOVED_KEY = "experimental-letters:moved-hidden";
+$("movedDialog").addEventListener("close", (e) => {
+  if (e.target.returnValue !== "never") return;
+  try { localStorage.setItem(MOVED_KEY, "1"); } catch {}
+});
+let movedHidden = false;
+try { movedHidden = !!localStorage.getItem(MOVED_KEY); } catch {}
+if (!movedHidden) $("movedDialog").showModal();
+
 const TIP_KEY = "experimental-letters:tip-seen";
 try {
   if (!localStorage.getItem(TIP_KEY)) $("tip").hidden = false;
