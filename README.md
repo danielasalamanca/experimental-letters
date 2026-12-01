@@ -67,6 +67,11 @@ grilla:
   pueden subir o bajar con la **y** del componente).
   En el lienzo, lo que viene de componentes se ve en gris. **Descomponer**
   copia todo al dibujo propio del glifo.
+- **Espaciado de las acentuadas:** mientras son letra + acento, tienen el mismo
+  ancho y márgenes que su letra (á como a) y la siguen cuando cambia. Si les
+  cambias el ancho o un margen, quedan con los suyos; la casilla **Mismo ancho
+  y márgenes que «a»** (panel Esta letra) las hace seguirla de nuevo. Al abrir
+  una tipografía anterior, las que ya tenían márgenes propios los conservan.
 
 ### Dibujo y herramientas
 - **Nodos (A)**, como la selección directa de Illustrator: muestra los puntos

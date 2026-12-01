@@ -2,12 +2,12 @@
 // Pure functions only (no DOM), so they can be tested with `node --test`.
 
 import { key, parseKey, windingAt } from "./geometry.js";
-import { CHARSET, COMPOSITES, INVERTED_PUNCTUATION, defaultCols, alternateOf, alternateKey, caseOf, caseKey, isDingbat } from "./charset.js";
+import { CHARSET, COMPOSITES, INVERTED_PUNCTUATION, defaultCols, baseChar, alternateOf, alternateKey, caseOf, caseKey, isDingbat } from "./charset.js";
 import { cloneOutline, shiftOutline, outlineToCommands } from "./nodes.js";
 import { pieceContour, contourObjects } from "./pieces.js";
 
 export const FORMAT = "experimental-letters";
-export const VERSION = 3;
+export const VERSION = 4;
 
 // Vertical metrics are stored in whole grid rows above the baseline (0).
 export const DEFAULT_METRICS = { ascender: 15, capHeight: 14, xHeight: 9, descender: -5 };
@@ -58,7 +58,7 @@ function cleanRef(r) {
 export function createGlyph({
   cols = 8, cells = [], curve = null, metrics = DEFAULT_METRICS,
   lsb = 50, rsb = 50, components = [], grid = null, rounding = null, corners = {}, pieces = [],
-  outline = null, bold = null, ref = null,
+  outline = null, bold = null, ref = null, ownSpacing = false,
 } = {}) {
   return {
     cols, cells: [...cells], curve, metrics: { ...metrics }, lsb, rsb, grid, rounding,
@@ -69,6 +69,9 @@ export function createGlyph({
     // Edited node by node ("Nodos"): replaces the glyph's own grid drawing.
     outline: Array.isArray(outline) ? cloneOutline(outline) : null,
     components: components.map(cloneComponent),
+    // An accented letter with a width and sidebearings of its own, instead of
+    // those of its letter (see syncComposites).
+    ...(ownSpacing ? { ownSpacing: true } : {}),
     // A sketch to trace, behind (or over) the drawing: { src, ar, x, y, h,
     // opacity, front }, in cells. Editor only; it is never exported.
     ref: cleanRef(ref),
@@ -227,8 +230,7 @@ export function ensureCharset(font) {
     }
   }
   useCaseMarks(font, added);
-  syncInvertedGlyphs(font);
-  syncAlternates(font);
+  syncSpacing(font);
   return font;
 }
 
@@ -280,6 +282,57 @@ export function syncInvertedGlyphs(font) {
     glyph.grid = base.grid;
     glyph.curve = base.curve;
     glyph.rounding = base.rounding;
+  }
+}
+
+// The letter an accented one takes its width and sidebearings from (á: a), or
+// null. Only while it is still that letter plus accents: with a drawing of its
+// own, or with the letter moved or swapped for another, it stands alone.
+export function spacingBase(font, key) {
+  const parts = COMPOSITES[key];
+  const glyph = font.glyphs[key];
+  const first = glyph?.components[0];
+  if (!parts || !first || first.turn === 180 || first.dx || first.dy) return null;
+  if (baseChar(first.glyph) !== parts[0] || !font.glyphs[first.glyph]) return null;
+  if (glyph.cells.length || glyph.pieces.length || glyph.outline?.length) return null;
+  return first.glyph;
+}
+
+// Accented letters keep the width and sidebearings of their letter, unless
+// they were given their own.
+export function syncComposites(font) {
+  for (const key of Object.keys(COMPOSITES)) {
+    const base = font.glyphs[spacingBase(font, key)];
+    const glyph = font.glyphs[key];
+    if (!base || glyph.ownSpacing) continue;
+    glyph.cols = base.cols;
+    glyph.lsb = base.lsb;
+    glyph.rsb = base.rsb;
+  }
+}
+
+// Every width and sidebearing that follows another glyph's. Alternates go
+// again at the end: an accented letter's alternates follow what it just took.
+export function syncSpacing(font) {
+  syncAlternates(font);
+  syncComposites(font);
+  syncInvertedGlyphs(font);
+  syncAlternates(font);
+}
+
+// Fonts from before accented letters followed their letter: those whose width
+// or sidebearings were changed by hand (neither the letter's nor the ones a
+// new glyph starts with) keep them.
+function keepOwnSpacing(font) {
+  for (const key of Object.keys(COMPOSITES)) {
+    const base = font.glyphs[spacingBase(font, key)];
+    if (!base) continue;
+    const glyph = font.glyphs[key];
+    const asBase = glyph.cols === base.cols && glyph.lsb === base.lsb && glyph.rsb === base.rsb;
+    const margins = [font.cell, 50];
+    const untouched = margins.includes(glyph.lsb) && margins.includes(glyph.rsb) &&
+      [defaultCols(COMPOSITES[key][0]), base.cols].includes(glyph.cols);
+    if (!asBase && !untouched) glyph.ownSpacing = true;
   }
 }
 
@@ -408,6 +461,7 @@ export function normalizeFont(data) {
   const fix = (g) => createGlyph({ ...g, metrics: { ...font.metrics, ...g.metrics } });
   for (const k of Object.keys(font.glyphs)) font.glyphs[k] = fix(font.glyphs[k]);
   font.drafts = font.drafts.map(fix);
+  if ((data.version ?? 2) < 4) keepOwnSpacing(font);
   ensureCharset(font);
   if ((data.version ?? 2) < 3) hangInvertedSigns(font);
   font.version = VERSION;

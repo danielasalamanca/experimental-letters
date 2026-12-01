@@ -6,7 +6,7 @@ import {
   GRIDS, glyphGrid, shapeKey, hasOwnShape, resolvedCorners, resolvedPieces, resolvedOutline, glyphShape,
   planFit, applyFit, ROW_ZONES, zoneRows, setZoneRows, metricColor, advanceWidth, resolvedCells, canUseComponent, dependents,
   kernGroup, setKernGroup, groupMembers, groupNames, capitalOf, centeredDx, componentEdited, alternates, allChars, addAlternate, removeAlternate, dingbats, addDingbat, removeDingbat,
-  componentPoint, componentCellFromParent, componentLocalPoint, syncInvertedGlyphs, syncAlternates, spacingKey,
+  componentPoint, componentCellFromParent, componentLocalPoint, syncAlternates, syncSpacing, spacingBase, spacingKey,
 } from "./model.js";
 import { GROUPS, CHARSET, DINGBAT_GROUPS, glyphName, codepoint, alternateOf, baseChar, caseOf, isDingbat, parseDingbat } from "./charset.js";
 import { drawGlyph, el, SVG_NS, contoursToPath } from "./render.js";
@@ -114,6 +114,11 @@ function spacingGlyph() {
   const base = font.glyphs[k];
   if (master !== "bold") return base;
   return base.bold && !base.bold.auto ? base.bold : glyph();
+}
+// Changing the width or margins of an accented letter by hand stops it from
+// following those of its letter.
+function takeOwnSpacing(key) {
+  if (master === "regular" && spacingBase(font, key)) font.glyphs[key].ownSpacing = true;
 }
 // Margins of an alternate also change its letter and the other alternates.
 const spacingScope = () => (spacingKey(font, font.active) === font.active ? "glyph" : "font");
@@ -254,8 +259,7 @@ function fitFreeWidth() {
 
 function render(scope = "glyph") {
   fitFreeWidth();
-  syncInvertedGlyphs(font);
-  syncAlternates(font);
+  syncSpacing(font);
   // Placing or deleting the first piece turns the corner tool on or off.
   $("toolCorner").disabled = !cornersAvailable();
   const bgChar = font.view.background;
@@ -1064,7 +1068,8 @@ window.addEventListener("pointermove", (evt) => {
       const target = spacingGlyph();
       if (value !== target[action.side]) {
         target[action.side] = value;
-        syncAlternates(font);
+        takeOwnSpacing(spacingKey(font, font.active));
+        syncSpacing(font);
         syncGlyphPanel();
         render(spacingScope());
       }
@@ -3472,6 +3477,12 @@ function syncGlyphPanel() {
   $("lsb").value = g.lsb;
   $("rsb").value = g.rsb;
   const spacing = spacingKey(font, font.active);
+  const followed = master === "regular" ? spacingBase(font, font.active) : null;
+  $("followBox").hidden = !followed;
+  if (followed) {
+    $("followSpacing").checked = !font.glyphs[font.active].ownSpacing;
+    $("followLabel").textContent = `Mismo ancho y márgenes que «${followed}»`;
+  }
   $("advanceInfo").textContent =
     (free ? `avance = ${g.lsb} + dibujo ${Math.round(g.cols * font.cell)} + ${g.rsb} = ${Math.round(advanceWidth(font, g))} u`
       : `avance = ${g.lsb} + ${g.cols} × ${font.cell} + ${g.rsb} = ${advanceWidth(font, g)} u`)
@@ -4080,13 +4091,23 @@ $("refRemove").addEventListener("click", () => {
   render(null);
 });
 
-bind("cols", "input", (t) => { glyph().cols = +t.value; });
+bind("cols", "input", (t) => { glyph().cols = +t.value; takeOwnSpacing(font.active); });
+$("followSpacing").addEventListener("change", (e) => {
+  checkpoint();
+  const g = font.glyphs[font.active];
+  if (e.target.checked) delete g.ownSpacing;
+  else g.ownSpacing = true;
+  syncSpacing(font);
+  syncControls();
+  render();
+});
 for (const side of ["lsb", "rsb"]) {
   $(side).addEventListener("change", (e) => {
     checkpoint(side);
     const g = spacingGlyph();
     g[side] = clampNum(Math.round(+e.target.value), -1000, 2000, g[side]);
-    syncAlternates(font);
+    takeOwnSpacing(spacingKey(font, font.active));
+    syncSpacing(font);
     syncControls();
     render(spacingScope());
   });

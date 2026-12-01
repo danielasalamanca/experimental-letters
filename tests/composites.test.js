@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   createFullFont, normalizeFont, resolvedCells, resolvedOutline, alternates, allChars, addAlternate, removeAlternate,
+  syncSpacing, spacingBase, advanceWidth,
 } from "../js/model.js";
 import { pureComposite } from "../js/masters.js";
 import { componentContours } from "../js/shapes.js";
@@ -99,4 +100,51 @@ test("the .otf offers alternates through aalt, salt and ssNN, without a code poi
   assert.deepEqual(ss01.substitute, [a1, g1]);
   assert.deepEqual(ss02.coverage.glyphs, [a]);
   assert.deepEqual(ss02.substitute, [a2]);
+});
+
+test("accented letters follow the width and sidebearings of their letter", () => {
+  const font = createFullFont();
+  Object.assign(font.glyphs.a, { cols: 3.2, lsb: 10, rsb: 20 });
+  Object.assign(font.glyphs.N, { cols: 9, lsb: 60, rsb: 70 });
+  addAlternate(font, "á");
+  syncSpacing(font);
+  const spacing = (k) => [font.glyphs[k].cols, font.glyphs[k].lsb, font.glyphs[k].rsb];
+  assert.deepEqual(spacing("á"), [3.2, 10, 20]);
+  assert.deepEqual(spacing("á.alt1").slice(1), [10, 20]);
+  assert.deepEqual(spacing("Ñ"), [9, 60, 70]);
+  assert.equal(advanceWidth(font, font.glyphs["á"]), advanceWidth(font, font.glyphs.a));
+});
+
+test("an accented letter with its own spacing, drawing or base keeps it", () => {
+  const font = createFullFont();
+  font.glyphs.a.lsb = 10;
+  font.glyphs.e.lsb = 10;
+  font.glyphs.o.lsb = 10;
+  Object.assign(font.glyphs["á"], { ownSpacing: true, lsb: 99 });
+  font.glyphs["é"].cells = ["0,12"];
+  font.glyphs["ó"].components[0].dx = 1;
+  syncSpacing(font);
+  assert.equal(font.glyphs["á"].lsb, 99);
+  assert.equal(spacingBase(font, "é"), null);
+  assert.equal(spacingBase(font, "ó"), null);
+  assert.equal(font.glyphs["é"].lsb, 50);
+  // The choice is saved; going back to following takes the letter's values.
+  const again = normalizeFont(JSON.parse(JSON.stringify(font)));
+  assert.equal(again.glyphs["á"].lsb, 99);
+  delete again.glyphs["á"].ownSpacing;
+  syncSpacing(again);
+  assert.equal(again.glyphs["á"].lsb, 10);
+});
+
+test("older fonts: untouched accented letters start following, edited ones don't", () => {
+  const old = JSON.parse(JSON.stringify(createFullFont()));
+  old.version = 3;
+  Object.assign(old.glyphs.a, { cols: 3.2, lsb: 10 });
+  Object.assign(old.glyphs.e, { lsb: 10 });
+  old.glyphs["é"].lsb = 35; // changed by hand
+  const font = normalizeFont(old);
+  assert.equal(font.glyphs["á"].lsb, 10);
+  assert.equal(font.glyphs["á"].cols, 3.2);
+  assert.equal(font.glyphs["é"].lsb, 35);
+  assert.equal(font.glyphs["é"].ownSpacing, true);
 });

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { joinBridges, neckWidth } from "../js/geometry.js";
 import {
-  createFont, migrateV1, normalizeFont, setMetric, fitCells, resizeBand,
+  createFont, migrateV1, normalizeFont, setMetric, fitCells, resizeBand, VERSION,
   planFit, applyFit, DEFAULT_METRICS,
 } from "../js/model.js";
 
@@ -268,10 +268,10 @@ test("fonts saved before version 3 get hanging ¡ ¿, unless moved by hand", () 
   old.glyphs["¿"].components[0].dy = 0;
   old.glyphs["¿"].components[0].dx = 1;
   const loaded = normalizeFont(old);
-  assert.equal(loaded.version, 3);
+  assert.equal(loaded.version, VERSION);
   assert.equal(loaded.glyphs["¡"].components[0].dy, font.metrics.xHeight - font.metrics.capHeight);
   assert.equal(loaded.glyphs["¿"].components[0].dy, 0, "moved by hand: left as it was");
-  // Once saved as version 3, a 0 chosen on purpose stays.
+  // Once saved again, a 0 chosen on purpose stays.
   loaded.glyphs["¡"].components[0].dy = 0;
   assert.equal(normalizeFont(JSON.parse(JSON.stringify(loaded))).glyphs["¡"].components[0].dy, 0);
 });
