@@ -54,3 +54,30 @@ export const componentContours = (font, glyph, index) =>
   glyphFinalContours(font, {
     ...glyph, cells: [], outline: null, pieces: [], corners: {}, components: [glyph.components[index]],
   });
+
+// The lowest and highest point [lo, hi] of some contours, counting how far
+// their curves really go (not their handles), or null if there is no ink.
+export function verticalExtent(contours) {
+  let lo = Infinity, hi = -Infinity, from = 0;
+  const add = (y) => { lo = Math.min(lo, y); hi = Math.max(hi, y); };
+  for (const contour of contours) {
+    for (const c of contour) {
+      if (c.type === "Z") continue;
+      if (c.type === "C") {
+        const y0 = from, { y1, y2, y } = c;
+        // Where the curve turns: the roots of its derivative.
+        const a = -y0 + 3 * y1 - 3 * y2 + y, b = 2 * (y0 - 2 * y1 + y2), k = y1 - y0;
+        const d = Math.sqrt(Math.max(0, b * b - 4 * a * k));
+        const roots = Math.abs(a) > 1e-9 ? [(-b + d) / (2 * a), (-b - d) / (2 * a)] : b ? [-k / b] : [];
+        for (const t of roots) {
+          if (t <= 0 || t >= 1) continue;
+          const u = 1 - t;
+          add(u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y);
+        }
+      }
+      add(c.y);
+      from = c.y;
+    }
+  }
+  return lo <= hi ? [lo, hi] : null;
+}

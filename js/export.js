@@ -5,6 +5,7 @@
 import { drawGlyph, drawText, el, SVG_NS } from "./render.js";
 import { fileName } from "./charset.js";
 import { mastersReport, normalizeAxis, instances, weightName } from "./masters.js";
+import { preflight } from "./preflight.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -80,6 +81,30 @@ async function exportFont(font) {
     : "Fuente exportada. Instálala con doble clic para usarla en Illustrator o InDesign.";
 }
 
+// Shows what the chosen font would leave out or is worth checking, and
+// resolves to true to export it (at once when there is nothing to say).
+function checkBeforeExport(font) {
+  const kind = $("exportKind").value;
+  const { ready, issues } = preflight(font, { weight: kind === "variable" ? null : +kind.split(":")[1] });
+  if (!issues.length) return Promise.resolve(true);
+  $("preflightList").replaceChildren(...issues.map(({ title, detail }) => {
+    const item = document.createElement("li");
+    const head = document.createElement("strong");
+    head.textContent = title;
+    const text = document.createElement("span");
+    text.textContent = detail;
+    item.append(head, text);
+    return item;
+  }));
+  $("preflightOk").hidden = !ready;
+  const dialog = $("preflightDialog");
+  return new Promise((resolve) => {
+    dialog.onclose = () => resolve(dialog.returnValue === "ok");
+    dialog.returnValue = "";
+    dialog.showModal();
+  });
+}
+
 // The glyph or the test text as an SVG element, with a file name.
 function exportSvg(font, glyph) {
   const svg = el("svg", { xmlns: SVG_NS });
@@ -109,6 +134,7 @@ export function initExport({ getFont, getGlyph, toast }) {
 
   $("exportOtf").addEventListener("click", async () => {
     const button = $("exportOtf");
+    if (!(await checkBeforeExport(getFont()))) return;
     button.disabled = true;
     const label = button.innerHTML;
     button.textContent = "Generando…";

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as opentype from "../js/vendor/opentype.min.js";
 import { buildOtf } from "../js/otf.js";
+import { fillAll } from "./fill.js";
 import {
   normalizeFont, kerningValue, setKerning, setKernGroup, setGroupKerning, kernGroup, kerningTarget,
   kerningPairs, groupMembers, removeKerning, layoutText, addAlternate,
@@ -72,6 +73,7 @@ test("the font files get the group values as pairs, with exceptions", async () =
   assert.equal(pairs.get("AW"), -50);
   assert.equal(pairs.get("ÁV"), -60);
   font.glyphs.A.cells = ["0,0", "1,1"];
+  fillAll(font);
   const otf = opentype.parse(await buildOtf(font));
   const k = (a, b) => otf.getKerningValue(otf.charToGlyph(a), otf.charToGlyph(b));
   // The exception is only for A: Á keeps the group value, like in Glyphs.

@@ -7,28 +7,34 @@
 // quadratic curves the same way, so they keep the same points.
 
 import { glyphName } from "./charset.js";
-import { exportChars, charUnicodes, kerningPairs } from "./model.js";
+import { syncSpacing, charUnicodes, kerningPairs } from "./model.js";
 import { masterPair, normalizeAxis, instances } from "./masters.js";
 import "./autokern.js";
-import { gposKerning, gsubAlternates, alternateGroups, notdefContours, readSfnt, writeSfnt, Writer } from "./otf.js";
+import { exportableChars } from "./preflight.js";
+import {
+  gposKerning, gsubAlternates, alternateGroups, notdefContours, readSfnt, writeSfnt, Writer,
+  psName, buildName, verticalBounds, setMetrics,
+} from "./otf.js";
 
 const loadOpentype = () => import("./vendor/opentype.min.js");
 
 export async function buildVariableTtf(font) {
   const opentype = await loadOpentype();
+  syncSpacing(font);
   const cu = font.cell;
   const axis = normalizeAxis(font.axis);
   const meta = font.meta;
   const family = meta.family.trim() || "Letras Experimentales";
-  const chars = exportChars(font);
+  const chars = exportableChars(font);
 
   // Both masters of every glyph, as TrueType points (font units).
   const box = notdefContours(font);
   const [notdefReg, notdefBold] = toQuadratic(box, box);
   const notdef = { name: ".notdef", unicodes: [], regular: notdefReg, bold: notdefBold, advance: [font.upm / 2, font.upm / 2] };
   const glyphs = [notdef];
-  for (const char of chars) {
-    const pair = masterPair(font, char);
+  const pairsOfMasters = chars.map((c) => masterPair(font, c));
+  for (const [i, char] of chars.entries()) {
+    const pair = pairsOfMasters[i];
     const ok = pair.status === "ok";
     const units = (contours, lsb) => contours.map((cmds) => cmds.map((c) => {
       if (c.type === "Z") return c;
@@ -77,6 +83,7 @@ export async function buildVariableTtf(font) {
   const named = instances(axis);
   const names = nameRecords({ family, meta, named });
   tables.set("name", buildName(names.records));
+  setMetrics(tables, font, verticalBounds(font, pairsOfMasters));
   tables.set("fvar", buildFvar(axis, named, names));
   tables.set("STAT", buildStat(axis, named, names));
 
@@ -328,8 +335,6 @@ function patchPost(post) {
 
 // --- name, fvar, STAT ---
 
-const psName = (text) => text.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").slice(0, 40) || "Font";
-
 function nameRecords({ family, meta, named }) {
   const version = `Version ${meta.version.trim() || "1.000"}`;
   const records = [
@@ -343,27 +348,6 @@ function nameRecords({ family, meta, named }) {
     return 257 + i;
   });
   return { records: records.sort((a, b) => a[0] - b[0]), axisNameId: 256, instanceIds };
-}
-
-function buildName(records) {
-  const strings = records.map(([, text]) => {
-    const bytes = [];
-    for (const ch of text) {
-      const code = ch.codePointAt(0);
-      if (code > 0xffff) continue;
-      bytes.push(code >> 8, code & 0xff);
-    }
-    return bytes;
-  });
-  const w = new Writer();
-  w.u16(0); w.u16(records.length); w.u16(6 + records.length * 12);
-  let offset = 0;
-  records.forEach(([id], i) => {
-    w.u16(3); w.u16(1); w.u16(0x0409); w.u16(id); w.u16(strings[i].length); w.u16(offset);
-    offset += strings[i].length;
-  });
-  strings.forEach((s) => w.bytesOf(s));
-  return w.bytes();
 }
 
 function buildFvar(axis, named, names) {

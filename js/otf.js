@@ -2,10 +2,11 @@
 // GPOS table with the kerning pairs and a GSUB table with the alternates,
 // which opentype.js cannot write.
 
-import { glyphFinalContours } from "./shapes.js";
+import { glyphFinalContours, verticalExtent } from "./shapes.js";
 import { glyphName, alternateOf } from "./charset.js";
-import { advanceWidth, exportChars, charUnicodes, kerningPairs } from "./model.js";
-import { atWeight, normalizeAxis, weightName } from "./masters.js";
+import { advanceWidth, charUnicodes, kerningPairs, syncSpacing } from "./model.js";
+import { exportableChars } from "./preflight.js";
+import { atWeight, masterPair, normalizeAxis, weightName } from "./masters.js";
 import "./autokern.js";
 
 const loadOpentype = () => import("./vendor/opentype.min.js");
@@ -15,13 +16,14 @@ const loadOpentype = () => import("./vendor/opentype.min.js");
 // master when left out.
 export async function buildOtf(font, { mode = "join", weight = null } = {}) {
   const opentype = await loadOpentype();
+  syncSpacing(font);
   const cu = font.cell;
   const meta = font.meta;
   const axis = normalizeAxis(font.axis);
   const instance = weight !== null && weight !== axis.min;
 
   const glyphs = [new opentype.Glyph({ name: ".notdef", advanceWidth: Math.round(font.upm / 2), path: contoursPath(opentype, notdefContours(font), 0, 1) })];
-  const chars = exportChars(font);
+  const chars = exportableChars(font);
   for (const char of chars) {
     const g = font.glyphs[char];
     const at = instance ? atWeight(font, char, weight) : null;
@@ -33,9 +35,15 @@ export async function buildOtf(font, { mode = "join", weight = null } = {}) {
     }));
   }
 
+  const family = meta.family.trim() || "Letras Experimentales";
+  const style = instance ? weightName(weight) : meta.style.trim() || "Regular";
+  const names = styleNames(family, style, meta);
+  const vertical = verticalBounds(font, chars.map((c) => masterPair(font, c)));
+
   const otf = new opentype.Font({
-    familyName: meta.family.trim() || "Letras Experimentales",
-    styleName: instance ? weightName(weight) : meta.style.trim() || "Regular",
+    familyName: family,
+    styleName: style,
+    postScriptName: names.postScriptName,
     weightClass: instance ? weight : axis.min,
     designer: meta.designer.trim() || undefined,
     version: `Version ${meta.version.trim() || "1.000"}`,
@@ -50,11 +58,106 @@ export async function buildOtf(font, { mode = "join", weight = null } = {}) {
     .map(([left, right, value]) => [index.get(left), index.get(right), value])
     .filter(([l, r]) => l && r);
 
-  let buffer = otf.toArrayBuffer();
-  if (pairs.length) buffer = addTable(buffer, "GPOS", gposKerning(pairs));
+  const { flavor, tables } = readSfnt(otf.toArrayBuffer());
+  tables.set("name", buildName(names.records));
+  tables.delete("ltag"); // only the replaced name table used it
+  setMetrics(tables, font, vertical, names);
+  if (pairs.length) tables.set("GPOS", gposKerning(pairs));
   const alts = alternateGroups(chars, index);
-  if (alts.length) buffer = addTable(buffer, "GSUB", gsubAlternates(alts));
-  return buffer;
+  if (alts.length) tables.set("GSUB", gsubAlternates(alts));
+  return writeSfnt(flavor, tables);
+}
+
+// --- Names ---
+
+// The part of a PostScript name made from `text`: plain letters and figures
+// ("Año Ñandú" → "AnoNandu"). Apps reject anything else.
+export const psName = (text) => text.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").slice(0, 40) || "Font";
+
+// The name records of a static font, as [[id, text]], and how it links with
+// the rest of its family. Office apps only know four styles per family
+// (Regular, Italic, Bold, Bold Italic), so any other style becomes a family of
+// its own there (ids 1 and 2), while design apps group them all (16 and 17).
+export function styleNames(family, style, meta) {
+  const ribbi = ["Regular", "Italic", "Bold", "Bold Italic"].find((s) => s.toLowerCase() === style.toLowerCase());
+  let legacyFamily = family, legacyStyle = ribbi;
+  if (!ribbi) {
+    const italic = /\b(italic|itálica|cursiva)\b/i;
+    const rest = style.replace(italic, "").replace(/\s+/g, " ").trim();
+    legacyFamily = rest ? `${family} ${rest}` : family;
+    legacyStyle = italic.test(style) ? "Italic" : "Regular";
+  }
+  const typeStyle = ribbi ?? style;
+  const version = `Version ${meta.version.trim() || "1.000"}`;
+  const postScriptName = `${psName(family)}-${psName(typeStyle)}`.slice(0, 63);
+  const records = [
+    [1, legacyFamily], [2, legacyStyle], [3, `${version};${postScriptName}`], [4, `${family} ${typeStyle}`],
+    [5, version], [6, postScriptName], [16, family], [17, typeStyle],
+  ];
+  if (meta.designer.trim()) records.push([9, meta.designer.trim()]);
+  return {
+    records: records.sort((a, b) => a[0] - b[0]), postScriptName,
+    italic: legacyStyle.includes("Italic"), bold: legacyStyle.startsWith("Bold"),
+  };
+}
+
+// A name table with Windows (Unicode, English) records, which every system reads.
+export function buildName(records) {
+  const strings = records.map(([, text]) => {
+    const bytes = [];
+    for (const ch of text) {
+      const code = ch.codePointAt(0);
+      if (code > 0xffff) continue;
+      bytes.push(code >> 8, code & 0xff);
+    }
+    return bytes;
+  });
+  const w = new Writer();
+  w.u16(0); w.u16(records.length); w.u16(6 + records.length * 12);
+  let offset = 0;
+  records.forEach(([id], i) => {
+    w.u16(3); w.u16(1); w.u16(0x0409); w.u16(id); w.u16(strings[i].length); w.u16(offset);
+    offset += strings[i].length;
+  });
+  strings.forEach((s) => w.bytesOf(s));
+  return w.bytes();
+}
+
+// --- Vertical metrics ---
+
+// How high and low a line of the font must reach, in units: the ascender and
+// descender, or further if some ink goes beyond them (an accent over a
+// capital), in either master, so every weight of the family gets the same.
+export function verticalBounds(font, pairs) {
+  const cu = font.cell;
+  const extent = verticalExtent(pairs.flatMap((p) => [...p.regular, ...(p.bold ?? [])])) ?? [0, 0];
+  return {
+    top: Math.ceil(Math.max(font.metrics.ascender, extent[1]) * cu - 1e-6),
+    bottom: Math.floor(Math.min(font.metrics.descender, extent[0]) * cu + 1e-6),
+  };
+}
+
+// Writes what opentype.js gets wrong or leaves to each system: the same line
+// height everywhere (hhea, OS/2 "typo" and "win", which on Windows also clips
+// what falls outside), the x and cap heights of the guides, and the bits that
+// tell bold and italic apart.
+export function setMetrics(tables, font, { top, bottom }, { bold = false, italic = false } = {}) {
+  const edit = (tag, change) => {
+    const data = tables.get(tag).slice();
+    change(new DataView(data.buffer));
+    tables.set(tag, data);
+  };
+  edit("hhea", (v) => { v.setInt16(4, top); v.setInt16(6, bottom); v.setInt16(8, 0); });
+  edit("OS/2", (v) => {
+    v.setUint16(0, 4); // version 4: the first with USE_TYPO_METRICS
+    const regular = !bold && !italic;
+    v.setUint16(62, (italic ? 1 : 0) | (bold ? 32 : 0) | (regular ? 64 : 0) | 128);
+    v.setInt16(68, top); v.setInt16(70, bottom); v.setInt16(72, 0);
+    v.setUint16(74, Math.max(0, top)); v.setUint16(76, Math.max(0, -bottom));
+    v.setInt16(86, Math.round(font.metrics.xHeight * font.cell));
+    v.setInt16(88, Math.round(font.metrics.capHeight * font.cell));
+  });
+  edit("head", (v) => v.setUint16(44, (bold ? 1 : 0) | (italic ? 2 : 0)));
 }
 
 // .notdef as an outlined box as tall as the capitals, in font units: a

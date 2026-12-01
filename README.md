@@ -425,6 +425,13 @@ el dibujo, y uno **grueso** (ExtraBold por defecto). Los pesos intermedios
   - **Exportar tal cual**: sin unión; las estrellas que se tocan en un punto
     quedan unidas solo por ese punto.
   - Incluye el kerning (tabla GPOS), los anchos de avance y las métricas.
+  - **Antes de exportar** se avisa lo que conviene revisar: letras sin
+    dibujar, compuestas a las que les falta una parte, letras no compatibles
+    entre pesos, tinta que pasa la ascendente o la descendente y datos que
+    faltan. Las letras sin dibujar (salvo el espacio) no se incluyen en la
+    fuente, así los programas muestran su reemplazo en vez de un hueco.
+  - El interlineado es el mismo en Mac, Windows y la web: va de la ascendente a
+    la descendente, y crece si algún acento las pasa, para no recortarlo.
   - **Formato › Para la web (.woff):** la misma fuente (un peso o la variable)
     comprimida para usarla en un sitio con `@font-face`. Es WOFF 1.0: WOFF2
     necesita compresión Brotli, que los navegadores no traen para comprimir.

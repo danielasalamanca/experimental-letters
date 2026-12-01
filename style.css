@@ -665,6 +665,11 @@ dialog input[type="text"], dialog select { background-color: var(--bg); }
 dialog input[type="text"] { width: 220px; }
 dialog .buttons { margin-top: 20px; display: flex; justify-content: flex-end; }
 dialog.help { max-width: 540px; }
+.preflight-list { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
+.preflight-list li { padding: 12px 0; border-top: 1px solid var(--line); line-height: 1.45; }
+.preflight-list li:first-child { border-top: 0; padding-top: 0; }
+.preflight-list strong { display: block; font-weight: 600; }
+.preflight-list span { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 dialog.dingbats { max-width: 560px; }
 .dingbat-picker { max-height: 46vh; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
 .dingbat-picker h4:first-child { margin-top: 0; }

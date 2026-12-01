@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as opentype from "../js/vendor/opentype.min.js";
-import { buildOtf, addTable, gposKerning } from "../js/otf.js";
+import { buildOtf, addTable, gposKerning, readSfnt } from "../js/otf.js";
+import { buildVariableTtf } from "../js/variable.js";
+import { fillAll } from "./fill.js";
 import { normalizeFont, setKerning, advanceWidth } from "../js/model.js";
 
 function sampleFont() {
@@ -19,7 +21,7 @@ function sampleFont() {
 
 test("the .otf has every glyph, names, metrics and advance widths", async () => {
   const font = sampleFont();
-  const otf = opentype.parse(await buildOtf(font));
+  const otf = opentype.parse(await buildOtf(fillAll(font)));
   const names = otf.names.windows;
   assert.equal(names.fontFamily.en, "Prueba Grilla");
   assert.equal(names.fontSubfamily.en, "Bold");
@@ -38,7 +40,9 @@ test("the .otf has every glyph, names, metrics and advance widths", async () => 
 });
 
 test("kerning pairs end up in GPOS", async () => {
-  const otf = opentype.parse(await buildOtf(sampleFont()));
+  const font = sampleFont();
+  font.glyphs.T.cells = ["0,0"];
+  const otf = opentype.parse(await buildOtf(font));
   assert.ok(otf.tables.gpos, "falta la tabla GPOS");
   const k = (a, b) => otf.getKerningValue(otf.charToGlyph(a), otf.charToGlyph(b));
   assert.equal(k("A", "V"), -60);
@@ -96,6 +100,7 @@ test("corner radii of the square grid reach the .otf, also through components", 
   font.glyphs.n.cols = 3;
   font.glyphs.n.cells = ["0,0", "0,1", "0,2", "1,2", "2,2", "2,1", "2,0"];
   const curves = (otf, ch) => otf.charToGlyph(ch).path.commands.filter((c) => c.type === "C").length;
+  font.glyphs["˜"].cells = ["0,10"];
   const sharp = opentype.parse(await buildOtf(font));
   assert.equal(curves(sharp, "n"), 0);
   font.glyphs.n.corners = { "0,3": "max", "3,3": "max" };
@@ -123,7 +128,7 @@ test("pieces reach the .otf as exact curves and diagonals", async () => {
 });
 
 test("the Spanish set includes ü, quotes, dashes and symbols, with their names", async () => {
-  const otf = opentype.parse(await buildOtf(sampleFont()));
+  const otf = opentype.parse(await buildOtf(fillAll(sampleFont())));
   const names = { "ü": "udieresis", "Ü": "Udieresis", "«": "guillemetleft", "»": "guillemetright",
     "“": "quotedblleft", "”": "quotedblright", "‘": "quoteleft", "’": "quoteright",
     "–": "endash", "—": "emdash", "/": "slash", "#": "numbersign", "%": "percent", "$": "dollar", "€": "Euro" };
@@ -140,7 +145,7 @@ test(".notdef is a visible box, not a blank", async () => {
 });
 
 test("case marks are exported by name, without a code point", async () => {
-  const otf = opentype.parse(await buildOtf(sampleFont()));
+  const otf = opentype.parse(await buildOtf(fillAll(sampleFont())));
   const glyphs = Array.from({ length: otf.glyphs.length }, (_, i) => otf.glyphs.get(i));
   const acuteCase = glyphs.find((g) => g.name === "acute.case");
   assert.ok(acuteCase);
@@ -156,4 +161,63 @@ test("alternates keep the kerning of their letter in the .otf", async () => {
   const byName = (name) => Array.from({ length: otf.glyphs.length }, (_, i) => otf.glyphs.get(i)).find((g) => g.name === name);
   assert.equal(otf.getKerningValue(byName("A.alt1"), otf.charToGlyph("V")), -60);
   assert.equal(otf.getKerningValue(otf.charToGlyph("V"), byName("A.alt1")), -40);
+});
+
+// The raw fields apps read, straight from the tables.
+function rawMetrics(buffer) {
+  const { tables } = readSfnt(buffer);
+  const view = (tag) => new DataView(tables.get(tag).buffer);
+  const os2 = view("OS/2"), hhea = view("hhea"), head = view("head");
+  return {
+    version: os2.getUint16(0), selection: os2.getUint16(62), macStyle: head.getUint16(44),
+    typo: [os2.getInt16(68), os2.getInt16(70), os2.getInt16(72)],
+    win: [os2.getUint16(74), os2.getUint16(76)],
+    hhea: [hhea.getInt16(4), hhea.getInt16(6), hhea.getInt16(8)],
+    xHeight: os2.getInt16(86), capHeight: os2.getInt16(88),
+  };
+}
+
+test("line metrics are the same for every system and cover all the ink", async () => {
+  const font = sampleFont();
+  font.grid = "squares";
+  for (const build of [buildOtf, buildVariableTtf]) {
+    const plain = rawMetrics(await build(font));
+    assert.deepEqual(plain.typo, [750, -250, 0]);
+    assert.deepEqual(plain.hhea, [750, -250, 0]);
+    assert.deepEqual(plain.win, [750, 250]);
+    assert.equal(plain.version, 4);
+    // From the guides, whatever the letters measure (or if there is no x).
+    assert.deepEqual([plain.xHeight, plain.capHeight], [450, 700]);
+  }
+  font.glyphs.A.cells = ["0,0", "0,18", "0,-7"];
+  for (const build of [buildOtf, buildVariableTtf]) {
+    const tall = rawMetrics(await build(font));
+    // The ink ends at 950 and -350; the bold master goes 12 units further.
+    assert.deepEqual(tall.win, [962, 362]);
+    assert.deepEqual(tall.hhea, [962, -362, 0]);
+    assert.deepEqual(tall.typo, [962, -362, 0]);
+  }
+});
+
+test("PostScript names are plain and styles link as apps expect", async () => {
+  const font = sampleFont();
+  font.meta = { family: "Año Ñandú", style: "Regular", designer: "", version: "1.000" };
+  const read = async (weight) => {
+    const buffer = await buildOtf(font, { weight });
+    const otf = opentype.parse(buffer);
+    const n = Object.fromEntries(Object.entries(otf.names.windows).map(([k, v]) => [k, v.en]));
+    return { ...rawMetrics(buffer), n, cff: otf.tables.cff };
+  };
+  const regular = await read(null);
+  assert.equal(regular.n.postScriptName, "AnoNandu-Regular");
+  assert.equal(regular.n.fontFamily, "Año Ñandú");
+  assert.deepEqual([regular.selection, regular.macStyle], [64 | 128, 0]);
+  const semi = await read(600);
+  assert.equal(semi.n.postScriptName, "AnoNandu-SemiBold");
+  assert.deepEqual([semi.n.fontFamily, semi.n.fontSubfamily], ["Año Ñandú SemiBold", "Regular"]);
+  assert.deepEqual([semi.n.preferredFamily, semi.n.preferredSubfamily], ["Año Ñandú", "SemiBold"]);
+  assert.deepEqual([semi.selection, semi.macStyle], [64 | 128, 0], "SemiBold is not Bold");
+  const bold = await read(700);
+  assert.deepEqual([bold.n.fontFamily, bold.n.fontSubfamily], ["Año Ñandú", "Bold"]);
+  assert.deepEqual([bold.selection, bold.macStyle], [32 | 128, 1]);
 });

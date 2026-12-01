@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as opentype from "../js/vendor/opentype.min.js";
 import { buildOtf } from "../js/otf.js";
+import { fillAll } from "./fill.js";
 import { buildVariableTtf } from "../js/variable.js";
 import { normalizeFont, setKerning, layoutText, capitalOf, exportChars, addAlternate } from "../js/model.js";
 
@@ -39,7 +40,7 @@ test("lowercase glyphs and their alternates aren't exported in an all-caps font"
 });
 
 test("the .otf maps lowercase code points to the capitals", async () => {
-  const otf = opentype.parse(await buildOtf(capsFont()));
+  const otf = opentype.parse(await buildOtf(fillAll(capsFont())));
   assert.equal(otf.charToGlyph("a").name, "A");
   assert.equal(otf.charToGlyph("ñ").name, "Ntilde");
   assert.equal(otf.charToGlyph("á").name, "Aacute");

@@ -645,6 +645,17 @@
     </form>
   </dialog>
 
+  <dialog id="preflightDialog" class="help preflight">
+    <form method="dialog">
+      <h3>Antes de exportar</h3>
+      <ul id="preflightList" class="preflight-list"></ul>
+      <div class="buttons end">
+        <button value="cancel" class="ghost">Volver a editar</button>
+        <button value="ok" class="primary" id="preflightOk">Exportar así</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="confirmDialog">
     <form method="dialog">
       <h3 id="confirmTitle"></h3>
@@ -689,6 +700,7 @@
         "./js/masters.js": "./js/masters.js?v=127",
         "./js/variable.js": "./js/variable.js?v=127",
         "./js/woff.js": "./js/woff.js?v=127",
+        "./js/preflight.js": "./js/preflight.js?v=127",
         "./js/export.js": "./js/export.js?v=127",
         "./js/testbar.js": "./js/testbar.js?v=127",
         "./js/guide.js": "./js/guide.js?v=127",

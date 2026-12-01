@@ -5,6 +5,7 @@ import { buildVariableTtf, toQuadratic } from "../js/variable.js";
 import { buildOtf, readSfnt } from "../js/otf.js";
 import { normalizeFont, advanceWidth, setKerning } from "../js/model.js";
 import { refreshBold } from "../js/masters.js";
+import { fillAll } from "./fill.js";
 
 function sample() {
   const f = normalizeFont(null);
@@ -16,7 +17,7 @@ function sample() {
 }
 
 test("the variable font has a weight axis with named weights", async () => {
-  const buf = await buildVariableTtf(sample());
+  const buf = await buildVariableTtf(fillAll(sample()));
   const otf = opentype.parse(buf);
   assert.equal(otf.outlinesFormat, "truetype");
   assert.equal(otf.glyphs.length, 112);
@@ -56,7 +57,7 @@ test("a weight in between exports as its own static font", async () => {
   const f = sample();
   refreshBold(f, "l");
   const otf = opentype.parse(await buildOtf(f, { weight: 600 }));
-  assert.equal(otf.names.windows.fontSubfamily.en, "SemiBold");
+  assert.equal(otf.names.windows.preferredSubfamily.en, "SemiBold");
   assert.equal(otf.tables.os2.usWeightClass, 600);
   const l = otf.charToGlyph("l");
   assert.equal(l.advanceWidth, advanceWidth(f, f.glyphs.l) + 20);
