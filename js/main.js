@@ -11,7 +11,8 @@ import {
 import { GROUPS, CHARSET, DINGBAT_GROUPS, glyphName, codepoint, alternateOf, baseChar, caseOf, isDingbat, parseDingbat } from "./charset.js";
 import { drawGlyph, el, SVG_NS, contoursToPath } from "./render.js";
 import {
-  openLibrary, saveFont, loadFont, deleteFont, newId, fontName, createBackup, fontsInFile, addFonts,
+  openLibrary, loadFont, deleteFont, newId, fontName, createBackup, fontsInFile, addFonts,
+  knownState, syncFont, setActive, refreshIndex, isOpenFontKey, isLibraryKey,
 } from "./library.js";
 import { initHome } from "./home.js";
 import { History } from "./history.js";
@@ -59,6 +60,8 @@ const opened = openLibrary(storage);
 let library = opened.index;
 // First visit: an empty font on the free grid, the main one.
 let font = opened.data ? normalizeFont(opened.data) : createBlankFont({ family: "Letras Experimentales" });
+// What this tab last read or wrote of the open font (see syncFont).
+let known = opened.data ? knownState(storage, library, font) : null;
 // --- Masters: the Regular (the drawing) or the bold one (see masters.js) ---
 let master = "regular";
 let boldView = null; // read-only bold master of a letter made of components
@@ -133,7 +136,8 @@ function boldOf(char) {
 }
 
 // --- Storage: the open font is saved to the library on every change ---
-let lastSaved = null, saveFailed = false;
+const savedAt = library.fonts.find((f) => f.id === library.active)?.updated;
+let lastSaved = savedAt ? new Date(savedAt) : null, saveFailed = false;
 
 // Saving rewrites the whole font in localStorage, so while dragging it waits
 // for a pause instead of running on every pointer move; leaving the page
@@ -146,19 +150,62 @@ function persist() {
   persistTimer = setTimeout(persistNow, 300);
 }
 addEventListener("pagehide", () => { if (persistTimer) persistNow(); });
-document.addEventListener("visibilitychange", () => { if (document.hidden && persistTimer) persistNow(); });
+// Coming back to the tab also checks for what other tabs saved.
+document.addEventListener("visibilitychange", () => { if (!document.hidden || persistTimer) persistNow(); });
+addEventListener("pageshow", (e) => { if (e.persisted) persistNow(); });
+// Another tab saved, added or deleted a font.
+addEventListener("storage", (e) => {
+  if (!isLibraryKey(e.key)) return;
+  if (isOpenFontKey(library, e.key)) persistNow();
+  else refreshIndex(storage, library);
+  syncLibrary();
+  if (document.body.dataset.view === "home") homeView.render();
+});
 
 function persistNow() {
   clearTimeout(persistTimer);
   persistTimer = null;
-  if (saveFont(storage, library, font)) {
-    lastSaved = new Date();
-    saveFailed = false;
-  } else if (!saveFailed) {
+  const result = syncFont(storage, library, font, known);
+  known = result.known;
+  if (result.status === "failed") {
+    if (!saveFailed) toast("No se pudo guardar en el navegador (¿sin espacio?). Descarga el .json para no perder cambios.", 8000);
     saveFailed = true;
-    toast("No se pudo guardar en el navegador (¿sin espacio?). Descarga el .json para no perder cambios.");
+  } else if (result.status !== "unchanged") {
+    saveFailed = false;
   }
+  if (result.status === "saved" || result.status === "copied") lastSaved = new Date();
+  if (result.status === "copied") {
+    syncMeta();
+    toast(`Esta tipografía también cambió en otra pestaña. Para no perder nada, lo de esta pestaña quedó aparte en «${fontName(font)}».`, 9000);
+  } else if (result.status === "outdated") reloadOpenFont();
+  else if (result.status === "removed") leaveRemovedFont();
   syncLibrary();
+}
+
+// Another tab changed the open font: show its version, staying on this letter.
+function reloadOpenFont() {
+  const data = loadFont(storage, library.active);
+  if (!data) return;
+  const next = normalizeFont(data);
+  if (next.glyphs[font.active]) next.active = font.active;
+  openFont(library.active, next);
+  toast("Se cargaron los cambios que hiciste en otra pestaña.", 4000);
+}
+
+// Another tab deleted the open font: open the next one.
+function leaveRemovedFont() {
+  const name = fontName(font);
+  openNextFont();
+  toast(`«${name}» se eliminó en otra pestaña.`, 6000);
+}
+
+function openNextFont() {
+  refreshIndex(storage, library);
+  for (const { id } of library.fonts) {
+    const data = loadFont(storage, id);
+    if (data) return openFont(id, normalizeFont(data));
+  }
+  openFont(newId(), createBlankFont());
 }
 
 // --- Undo / redo: font snapshots (see history.js), coalesced per control ---
@@ -330,12 +377,12 @@ function decorate() {
 }
 
 let toastTimer = null;
-function toast(message) {
+function toast(message, duration = 2500) {
   const t = $("toast");
   t.textContent = message;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2500);
+  toastTimer = setTimeout(() => { t.hidden = true; }, duration);
 }
 
 // A glyph with nothing drawn: no cells and no node outline (own or from components).
@@ -4623,10 +4670,25 @@ $("tipClose").addEventListener("click", () => {
 // Saves the open font, then opens `data` under `id` with a fresh history.
 function switchTo(id, data) {
   persistNow();
+  openFont(id, data);
+}
+
+// Shows `data` as the open font, without saving the one that was open.
+function openFont(id, data) {
+  clearTimeout(persistTimer);
+  persistTimer = null;
   library.active = id;
   font = data;
+  known = knownState(storage, library, font);
+  if (known) setActive(storage, library);
+  const entry = library.fonts.find((f) => f.id === id);
+  lastSaved = entry?.updated ? new Date(entry.updated) : null;
   undoHistory.clear();
   lastTag = null;
+  boldView = null;
+  action = null;
+  polyDraft = null;
+  penDraft = null;
   testbar.clearPair();
   zoomBox = null;
   refreshAll();
@@ -4682,14 +4744,7 @@ async function removeFont(id) {
   });
   if (!sure) return;
   deleteFont(storage, library, id);
-  if (id === library.active) {
-    const next = library.fonts[0];
-    const data = next && loadFont(storage, next.id);
-    // switchTo saves the open font first, so point it at the next one now.
-    library.active = next ? next.id : newId();
-    font = data ? normalizeFont(data) : createBlankFont();
-    switchTo(library.active, font);
-  }
+  if (id === library.active) openNextFont();
   if (document.body.dataset.view === "home") homeView.render();
   toast(`Eliminada «${name}»`);
 }

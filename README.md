@@ -395,6 +395,9 @@ el dibujo, y uno **grueso** (ExtraBold por defecto). Los pesos intermedios
   metadatos y preferencias), para respaldar o llevar la tipografía a otro
   computador o navegador. **Abrir .json** la agrega como una tipografía nueva
   de la lista, sin reemplazar la que tenías abierta.
+- **Varias pestañas:** puedes tener el editor abierto en más de una. Cada una
+  recibe los cambios de las otras; si la misma tipografía llega a cambiar en
+  dos a la vez, la de una queda aparte como «(copia)», sin perder nada.
 - **Respaldo de todo** (en el inicio): **Descargar respaldo** guarda todas
   tus tipografías en un solo .json. **Abrir archivo .json** las recupera todas,
   sumándolas a las que ya tengas. En cada tarjeta, **Descargar** guarda solo

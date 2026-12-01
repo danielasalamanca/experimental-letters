@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openLibrary, saveFont, loadFont, deleteFont, fontName, newId, createBackup, fontsInFile, addFonts } from "../js/library.js";
+import {
+  openLibrary, saveFont, loadFont, deleteFont, fontName, newId, createBackup, fontsInFile, addFonts,
+  knownState, syncFont, setActive,
+} from "../js/library.js";
 import { normalizeFont, createBlankFont } from "../js/model.js";
 
 const memory = (initial = {}) => {
@@ -102,3 +105,109 @@ test("restoring stops when storage is full and keeps the index consistent", () =
   assert.deepEqual(index.fonts.map((f) => f.name), ["Cabe"]);
   assert.equal(storage.m.size, 2);
 });
+
+// A tab: its own list, font and knowledge of what is saved.
+function tab(storage, family) {
+  const { index, data } = openLibrary(storage);
+  const t = { index, font: data ? normalizeFont(data) : createBlankFont({ family }) };
+  t.known = data ? knownState(storage, index, t.font) : null;
+  t.sync = () => { const r = syncFont(storage, t.index, t.font, t.known); t.known = r.known; return r.status; };
+  return t;
+}
+const names = (storage) => openLibrary(storage).index.fonts.map((f) => f.name).sort();
+
+test("saving in one tab keeps the fonts created in another", () => {
+  const storage = memory();
+  const a = tab(storage, "Primera");
+  a.sync();
+  const b = tab(storage);
+  b.index.active = newId();
+  b.font = createBlankFont({ family: "Segunda" });
+  b.known = null;
+  assert.equal(b.sync(), "saved");
+  a.font.glyphs.a.cells = ["0,0"];
+  assert.equal(a.sync(), "saved");
+  assert.deepEqual(names(storage), ["Primera", "Segunda"]);
+});
+
+test("a tab with nothing new never overwrites what another saved", () => {
+  const storage = memory();
+  const a = tab(storage, "Fuente");
+  a.sync();
+  const b = tab(storage);
+  assert.equal(b.sync(), "unchanged");
+  a.font.glyphs.a.cells = ["0,0"];
+  a.sync();
+  assert.equal(b.sync(), "outdated");
+  assert.deepEqual(loadFont(storage, a.index.active).glyphs.a.cells, ["0,0"]);
+});
+
+test("changes made in two tabs at once are both kept", () => {
+  const storage = memory();
+  const a = tab(storage, "Fuente");
+  a.sync();
+  const b = tab(storage);
+  const id = a.index.active;
+  a.font.glyphs.a.cells = ["0,0"];
+  b.font.glyphs.b.cells = ["1,1"];
+  a.sync();
+  assert.equal(b.sync(), "copied");
+  assert.notEqual(b.index.active, id);
+  assert.deepEqual(loadFont(storage, id).glyphs.a.cells, ["0,0"]);
+  assert.deepEqual(loadFont(storage, b.index.active).glyphs.b.cells, ["1,1"]);
+  assert.deepEqual(names(storage), ["Fuente", "Fuente (copia)"]);
+  assert.equal(b.sync(), "unchanged");
+});
+
+test("a font deleted in another tab stays deleted, unless there is new work in it", () => {
+  const storage = memory();
+  const a = tab(storage, "Fuente");
+  a.sync();
+  const b = tab(storage);
+  const c = tab(storage);
+  deleteFont(storage, a.index, a.index.active);
+  assert.equal(b.sync(), "removed");
+  assert.deepEqual(names(storage), []);
+  c.font.glyphs.a.cells = ["0,0"];
+  assert.equal(c.sync(), "copied");
+  assert.deepEqual(names(storage), ["Fuente (copia)"]);
+});
+
+test("another tab's deletions and additions survive delete, restore and backup", () => {
+  const storage = memory();
+  const a = tab(storage, "Uno");
+  a.sync();
+  const b = tab(storage);
+  assert.equal(addFonts(storage, b.index, [{ font: createBlankFont({ family: "Dos" }) }]), 1);
+  assert.equal(createBackup(storage, a.index, a.font).fonts.length, 2);
+  deleteFont(storage, a.index, a.index.active);
+  assert.equal(addFonts(storage, b.index, [{ font: createBlankFont({ family: "Tres" }) }]), 1);
+  assert.deepEqual(names(storage), ["Dos", "Tres"]);
+});
+
+test("if the open font is gone, the others are still listed and one opens", () => {
+  const storage = memory();
+  const { index } = openLibrary(storage);
+  saveFont(storage, index, createBlankFont({ family: "Queda" }));
+  const kept = index.active;
+  index.active = newId();
+  saveFont(storage, index, createBlankFont({ family: "Rota" }));
+  storage.setItem(`experimental-letters:font:${index.active}`, "{roto");
+  const again = openLibrary(storage);
+  assert.equal(again.index.active, kept);
+  assert.equal(again.data.meta.family, "Queda");
+  assert.equal(again.index.fonts.length, 2);
+});
+
+test("the open font is remembered without saving it again", () => {
+  const storage = memory();
+  const { index } = openLibrary(storage);
+  saveFont(storage, index, createBlankFont({ family: "Uno" }));
+  const first = index.active;
+  index.active = newId();
+  saveFont(storage, index, createBlankFont({ family: "Dos" }));
+  index.active = first;
+  setActive(storage, index);
+  assert.equal(openLibrary(storage).data.meta.family, "Uno");
+});
+
