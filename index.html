@@ -6,11 +6,11 @@
   <title>Experimental Letters</title>
   <!-- Black icon on light systems, acid icon on dark ones. Swapped by script:
        not every browser honors `media` on icons (Safari ignores it). -->
-  <link rel="icon" type="image/png" href="favicon-light.png?v=129" id="favicon">
+  <link rel="icon" type="image/png" href="favicon-light.png?v=130" id="favicon">
   <script>
     (() => {
       const dark = matchMedia("(prefers-color-scheme: dark)");
-      const set = () => { document.getElementById("favicon").href = dark.matches ? "favicon.png?v=129" : "favicon-light.png?v=129"; };
+      const set = () => { document.getElementById("favicon").href = dark.matches ? "favicon.png?v=130" : "favicon-light.png?v=130"; };
       set();
       dark.addEventListener("change", set);
     })();
@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&family=Familjen+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
-  <link rel="stylesheet" href="style.css?v=129">
+  <link rel="stylesheet" href="style.css?v=130">
 </head>
 <body data-mtab="draw">
   <script>document.body.dataset.view = location.hash === "#editor" ? "editor" : "home";</script>
@@ -42,7 +42,7 @@
 
   <main class="home" id="home" aria-label="Inicio">
     <div class="home-head">
-      <h1 class="brand"><img class="wordmark" src="img/wordmark.svg?v=129" width="461" height="33" alt="Experimental Letters"></h1>
+      <h1 class="brand"><img class="wordmark" src="img/wordmark.svg?v=130" width="461" height="33" alt="Experimental Letters"></h1>
       <div class="home-actions">
         <button id="newFont" type="button" class="primary" title="Empieza una tipografía nueva; las demás quedan guardadas">+ Nueva tipografía</button>
         <button id="homeOpen" type="button" title="Abre un proyecto .json como una tipografía nueva de tu biblioteca">Abrir archivo .json</button>
@@ -695,34 +695,34 @@
   <script type="importmap">
     {
       "imports": {
-        "./js/autokern.js": "./js/autokern.js?v=129",
-        "./js/charset.js": "./js/charset.js?v=129",
-        "./js/geometry.js": "./js/geometry.js?v=129",
-        "./js/model.js": "./js/model.js?v=129",
-        "./js/render.js": "./js/render.js?v=129",
-        "./js/tools.js": "./js/tools.js?v=129",
-        "./js/library.js": "./js/library.js?v=129",
-        "./js/history.js": "./js/history.js?v=129",
-        "./js/pieces.js": "./js/pieces.js?v=129",
-        "./js/serifs.js": "./js/serifs.js?v=129",
-        "./js/nodes.js": "./js/nodes.js?v=129",
-        "./js/shapes.js": "./js/shapes.js?v=129",
-        "./js/vendor/clipper.js": "./js/vendor/clipper.js?v=129",
-        "./js/outline.js": "./js/outline.js?v=129",
-        "./js/otf.js": "./js/otf.js?v=129",
-        "./js/masters.js": "./js/masters.js?v=129",
-        "./js/variable.js": "./js/variable.js?v=129",
-        "./js/woff.js": "./js/woff.js?v=129",
-        "./js/preflight.js": "./js/preflight.js?v=129",
-        "./js/export.js": "./js/export.js?v=129",
-        "./js/testbar.js": "./js/testbar.js?v=129",
-        "./js/guide.js": "./js/guide.js?v=129",
-        "./js/home.js": "./js/home.js?v=129",
-        "./js/vendor/opentype.min.js": "./js/vendor/opentype.min.js?v=129"
+        "./js/autokern.js": "./js/autokern.js?v=130",
+        "./js/charset.js": "./js/charset.js?v=130",
+        "./js/geometry.js": "./js/geometry.js?v=130",
+        "./js/model.js": "./js/model.js?v=130",
+        "./js/render.js": "./js/render.js?v=130",
+        "./js/tools.js": "./js/tools.js?v=130",
+        "./js/library.js": "./js/library.js?v=130",
+        "./js/history.js": "./js/history.js?v=130",
+        "./js/pieces.js": "./js/pieces.js?v=130",
+        "./js/serifs.js": "./js/serifs.js?v=130",
+        "./js/nodes.js": "./js/nodes.js?v=130",
+        "./js/shapes.js": "./js/shapes.js?v=130",
+        "./js/vendor/clipper.js": "./js/vendor/clipper.js?v=130",
+        "./js/outline.js": "./js/outline.js?v=130",
+        "./js/otf.js": "./js/otf.js?v=130",
+        "./js/masters.js": "./js/masters.js?v=130",
+        "./js/variable.js": "./js/variable.js?v=130",
+        "./js/woff.js": "./js/woff.js?v=130",
+        "./js/preflight.js": "./js/preflight.js?v=130",
+        "./js/export.js": "./js/export.js?v=130",
+        "./js/testbar.js": "./js/testbar.js?v=130",
+        "./js/guide.js": "./js/guide.js?v=130",
+        "./js/home.js": "./js/home.js?v=130",
+        "./js/vendor/opentype.min.js": "./js/vendor/opentype.min.js?v=130"
       }
     }
   </script>
-  <script type="module" src="js/main.js?v=129"></script>
+  <script type="module" src="js/main.js?v=130"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "1275bbe888994a72a7b5b614a06eb560"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
