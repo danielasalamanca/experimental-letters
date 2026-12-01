@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   openLibrary, saveFont, loadFont, deleteFont, fontName, newId, createBackup, fontsInFile, addFonts,
-  knownState, syncFont, setActive,
+  knownState, syncFont, setActive, needsBackup,
 } from "../js/library.js";
 import { normalizeFont, createBlankFont } from "../js/model.js";
 
@@ -211,3 +211,11 @@ test("the open font is remembered without saving it again", () => {
   assert.equal(openLibrary(storage).data.meta.family, "Uno");
 });
 
+test("a backup is suggested for newer work, at most every few days", () => {
+  const day = 24 * 60 * 60 * 1000, now = 100 * day;
+  assert.equal(needsBackup([], null, now), false);
+  assert.equal(needsBackup([{ updated: now }], null, now), true);
+  assert.equal(needsBackup([{ updated: now }], now - day, now), false);
+  assert.equal(needsBackup([{ updated: now }], now - 4 * day, now), true);
+  assert.equal(needsBackup([{ updated: now - 5 * day }], now - 4 * day, now), false);
+});

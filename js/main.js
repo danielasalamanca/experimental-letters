@@ -12,7 +12,7 @@ import { GROUPS, CHARSET, DINGBAT_GROUPS, glyphName, codepoint, alternateOf, bas
 import { drawGlyph, el, SVG_NS, contoursToPath } from "./render.js";
 import {
   openLibrary, loadFont, deleteFont, newId, fontName, createBackup, fontsInFile, addFonts,
-  knownState, syncFont, setActive, refreshIndex, isOpenFontKey, isLibraryKey,
+  knownState, syncFont, setActive, refreshIndex, isOpenFontKey, isLibraryKey, needsBackup,
 } from "./library.js";
 import { initHome } from "./home.js";
 import { History } from "./history.js";
@@ -164,7 +164,10 @@ addEventListener("storage", (e) => {
   if (isOpenFontKey(library, e.key)) persistNow();
   else refreshIndex(storage, library);
   syncLibrary();
-  if (document.body.dataset.view === "home") homeView.render();
+  if (document.body.dataset.view === "home") {
+    homeView.render();
+    syncBackupNote();
+  }
 });
 
 function persistNow() {
@@ -217,7 +220,47 @@ function openNextFont() {
 const undoHistory = new History(200);
 let lastTag = null, lastTime = 0;
 
+// The first change asks the browser not to clear what is saved here when it
+// needs space or the site goes unvisited (not every browser agrees).
+let askedToPersist = false;
+function keepStorage() {
+  if (askedToPersist) return;
+  askedToPersist = true;
+  navigator.storage?.persist?.().catch(() => {});
+}
+
+// --- Backups: the saved fonts exist only in this browser ---
+const BACKUP_KEY = "experimental-letters:last-backup";
+const EDITS_BEFORE_REMINDER = 25;
+let edits = 0;
+
+const lastBackup = () => +storage.getItem(BACKUP_KEY) || null;
+function backedUp() {
+  try { storage.setItem(BACKUP_KEY, String(Date.now())); } catch {}
+  syncBackupNote();
+}
+
+// On the home page, while there are drawings newer than an old backup.
+function syncBackupNote() {
+  const drawn = library.fonts.filter(({ id }) => {
+    const data = id === library.active ? font : loadFont(storage, id);
+    return Object.values(data?.glyphs ?? {}).some((g) => g.cells?.length || g.outline?.length || g.pieces?.length);
+  });
+  const last = lastBackup();
+  const show = needsBackup(drawn, last);
+  $("backupNote").hidden = !show;
+  if (!show) return;
+  const when = last && new Date(last).toLocaleDateString("es", { day: "numeric", month: "long" });
+  $("backupText").textContent = (when ? `Tu último respaldo es del ${when} y hay cambios desde entonces.` : "Todavía no has descargado un respaldo.")
+    + " Tus letras solo existen en este navegador, que puede borrarlas.";
+}
+
 function checkpoint(tag = null) {
+  keepStorage();
+  // Once per visit, after some work, in the editor.
+  if (++edits === EDITS_BEFORE_REMINDER && needsBackup(library.fonts, lastBackup())) {
+    toast("Tus letras solo están en este navegador. Descarga un respaldo desde el inicio.", 7000);
+  }
   const now = Date.now();
   if (tag && tag === lastTag && now - lastTime < 1000) { lastTime = now; return; }
   lastTag = tag; lastTime = now;
@@ -4326,7 +4369,12 @@ function downloadProject(data) {
   toast("Proyecto guardado como archivo .json");
 }
 
-$("saveProject").addEventListener("click", () => downloadProject(font));
+$("saveProject").addEventListener("click", () => {
+  downloadProject(font);
+  // With a single font, its file is the whole backup.
+  if (library.fonts.length === 1) backedUp();
+});
+$("backupNow").addEventListener("click", () => $("homeBackup").click());
 
 // Every saved font in one file; "Abrir archivo .json" brings them all back.
 $("homeBackup").addEventListener("click", () => {
@@ -4336,6 +4384,7 @@ $("homeBackup").addEventListener("click", () => {
   const d = new Date();
   const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, "0")).join("-");
   downloadJson(backup, `ExperimentalLetters-respaldo-${day}`);
+  backedUp();
   toast(`Respaldo con ${n} tipografía${n === 1 ? "" : "s"} descargado`);
 });
 
@@ -4766,7 +4815,10 @@ async function removeFont(id) {
   if (!sure) return;
   deleteFont(storage, library, id);
   if (id === library.active) openNextFont();
-  if (document.body.dataset.view === "home") homeView.render();
+  if (document.body.dataset.view === "home") {
+    homeView.render();
+    syncBackupNote();
+  }
   toast(`Eliminada «${name}»`);
 }
 $("deleteFont").addEventListener("click", () => removeFont(library.active));
@@ -4803,6 +4855,7 @@ const homeView = initHome({
     const data = id === library.active ? font : loadFont(storage, id);
     if (!data) { toast("No se pudo descargar esa tipografía."); return; }
     downloadProject(normalizeFont(JSON.parse(JSON.stringify(data))));
+    if (library.fonts.length === 1) backedUp();
   },
   onDelete: removeFont,
 });
@@ -4812,6 +4865,7 @@ function showView(view) {
   if (view === "home") {
     persistNow();
     homeView.render();
+    syncBackupNote();
     window.scrollTo(0, 0);
   } else {
     syncLibrary();

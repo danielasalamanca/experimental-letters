@@ -403,6 +403,10 @@ el dibujo, y uno **grueso** (ExtraBold por defecto). Los pesos intermedios
 - **Varias pestañas:** puedes tener el editor abierto en más de una. Cada una
   recibe los cambios de las otras; si la misma tipografía llega a cambiar en
   dos a la vez, la de una queda aparte como «(copia)», sin perder nada.
+- **Recordatorio de respaldo:** si hay letras sin respaldar hace más de tres
+  días (o nunca), el inicio lo avisa. Al hacer el primer cambio, el editor
+  pide al navegador que no borre lo guardado; algunos navegadores igual pueden
+  hacerlo, así que el respaldo sigue siendo lo seguro.
 - **Respaldo de todo** (en el inicio): **Descargar respaldo** guarda todas
   tus tipografías en un solo .json. **Abrir archivo .json** las recupera todas,
   sumándolas a las que ya tengas. En cada tarjeta, **Descargar** guarda solo

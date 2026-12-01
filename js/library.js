@@ -131,6 +131,16 @@ export function syncFont(storage, index, font, known) {
   return { status, known: knownState(storage, index, font) };
 }
 
+// --- Backup reminder ---
+const REMIND_AFTER = 3 * 24 * 60 * 60 * 1000;
+
+// True when there is work newer than the last backup (`lastBackup`, a time or
+// null) and that backup is old or was never made.
+export function needsBackup(fonts, lastBackup, now = Date.now()) {
+  if (!fonts.some((f) => (f.updated ?? 0) > (lastBackup ?? 0))) return false;
+  return !lastBackup || now - lastBackup > REMIND_AFTER;
+}
+
 export const loadFont = (storage, id) => read(storage, FONT_PREFIX + id);
 
 // --- Backups: every saved font in a single .json file ---
