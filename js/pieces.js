@@ -34,6 +34,7 @@ export const NGON_DEFAULT = { n: 6 };
 export const STAR_POINTS = [3, 12], NGON_SIDES = [5, 12], STAR_INNER = [0.1, 0.9];
 const clampInt = (v, [lo, hi], d) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.round(+v))) : d;
 
+const CUT_GROW = 0.05;     // see fillet()
 const SCALE = 1e5;          // Clipper works in integers: 1 cell = 100 000
 const STEP = 0.05;          // flattening step along curves, in cells
 const K = 0.5522847498;     // cubic approximation of a quarter circle/ellipse
@@ -481,7 +482,7 @@ function roundCorners(book, shape, found, base, wanted, join = true) {
 
   const outer = [], inner = [];
   const cornerAt = new Set(found.map((c) => `${c.path}:${c.index}`));
-  const make = (c, r, per) => (c.curved ? curvedFillet(shape, c, r, cornerAt) : fillet(c, r, per));
+  const make = (c, r, per, grow = 0) => (c.curved ? curvedFillet(shape, c, r, cornerAt) : fillet(c, r, per, grow));
   found.forEach((c, i) => {
     if (radii[i] < 1e-6) return;
     const fits = (r) => {
@@ -504,7 +505,7 @@ function roundCorners(book, shape, found, base, wanted, join = true) {
     }
     if (wanted[c.key] !== undefined) radii[i] = snapRadius(radii[i]);
     if (radii[i] < 1e-6) return;
-    const cmds = make(c, radii[i], per[i]);
+    const cmds = make(c, radii[i], per[i], CUT_GROW);
     if (!cmds) { radii[i] = 0; return; }
     (c.turn === 1 ? outer : inner).push(...orient(book.paths([cmds])));
   });
@@ -539,9 +540,18 @@ function joinTouchingCorners(shape, found, want) {
 }
 
 // The bit between a corner and its fillet arc of radius r, as a contour.
-function fillet(c, r, per) {
+// `grow` pushes the corner point away from the bit (out of an outer corner,
+// into the ink behind an inner one) by that many cells, so the edges that
+// close the bit never run along the letter's own edges: cutting it out (or
+// adding it) then can't leave a hairline spike there.
+function fillet(c, r, per, grow = 0) {
   const d = r * per;
   const V = [c.x, c.y];
+  const tip = [...V];
+  if (grow) {
+    const out = unit(c.a[0] - c.b[0], c.a[1] - c.b[1]);
+    if (out) { tip[0] += grow * out[0]; tip[1] += grow * out[1]; }
+  }
   const T1 = [V[0] - d * c.a[0], V[1] - d * c.a[1]];
   const T2 = [V[0] + d * c.b[0], V[1] + d * c.b[1]];
   const turn = Math.acos(Math.min(1, Math.max(-1, c.a[0] * c.b[0] + c.a[1] * c.b[1])));
@@ -551,7 +561,7 @@ function fillet(c, r, per) {
   const angle = (p) => Math.atan2(p[1] - center[1], p[0] - center[0]);
   const a0 = angle(T1);
   const sweep = side * turn;
-  const cmds = [{ type: "M", x: V[0], y: V[1] }, { type: "L", x: T1[0], y: T1[1] }];
+  const cmds = [{ type: "M", x: tip[0], y: tip[1] }, { type: "L", x: T1[0], y: T1[1] }];
   const parts = turn > Math.PI / 2 ? 2 : 1;
   for (let k = 0; k < parts; k++) {
     const s0 = a0 + (sweep * k) / parts, s1 = a0 + (sweep * (k + 1)) / parts;

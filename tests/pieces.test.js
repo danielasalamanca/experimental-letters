@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { squareGlyphContours, pieceContour, normalizePiece, mirrorPiece, contoursWithPieces } from "../js/pieces.js";
 import { glyphContours } from "../js/outline.js";
+import { outlineToCommands } from "../js/nodes.js";
 import { windingAt } from "../js/geometry.js";
 import { normalizeFont } from "../js/model.js";
 import { glyphFinalContours } from "../js/shapes.js";
@@ -583,4 +584,27 @@ test("rect, ring and arc pieces leave the right ink", () => {
   assert.notEqual(winding(arcCs, [3.5, 0.3]), 0, "on the arc band");
   assert.equal(winding(arcCs, [3.5, 3.5]), 0, "outside the arc");
   assert.notEqual(winding(contoursWithPieces([], [rect]), [1, 1]), 0);
+});
+
+// Corners with a big radius used to leave a hairline spike of ink: the cut-out
+// bit closed along the letter's own edge (the S of Letritas, its diagonal).
+test("a rounded corner leaves no spike along the edge it was cut from", () => {
+  const nodes = [[0, 0], [8, 0], [8, 5], [3, 9], [8, 9], [8, 14], [0, 14], [0, 9.071], [5, 5], [0, 5]]
+    .map(([x, y]) => ({ x, y, in: null, out: null }));
+  const raw = outlineToCommands([{ closed: true, nodes }]);
+  const corners = { "8,5": 3.5, "0,9.071": 3.5, "8,0": 3.5, "0,14": "max" };
+  const [contour] = roundedContours(raw, { rounding: 0, corners });
+  const points = contour.filter((c) => c.type !== "Z").map((c) => [c.x, c.y])
+    .filter((q, i, all) => Math.hypot(q[0] - all[(i + 1) % all.length][0], q[1] - all[(i + 1) % all.length][1]) > 1e-9);
+  // The sharp corners are gone: nothing is left at (8,5) or (0,9.071).
+  for (const [x, y] of [[8, 5], [0, 9.071]]) {
+    assert.ok(!points.some(([px, py]) => Math.hypot(px - x, py - y) < 0.05), `queda una punta en ${x},${y}`);
+  }
+  // And no vertex turns straight back on itself.
+  points.forEach((q, i) => {
+    const p = points[(i - 1 + points.length) % points.length], r = points[(i + 1) % points.length];
+    const a = [q[0] - p[0], q[1] - p[1]], b = [r[0] - q[0], r[1] - q[1]];
+    const cos = (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b));
+    assert.ok(cos > -0.999, `el contorno vuelve sobre sí mismo en ${q}`);
+  });
 });
