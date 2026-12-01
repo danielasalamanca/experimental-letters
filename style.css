@@ -411,6 +411,7 @@ body.master-bold .board-card { box-shadow: 0 0 0 2px var(--fg); }
   background: color-mix(in srgb, #ededea 94%, transparent);
   border-radius: 20px;
 }
+.touch-only { display: none; }
 .view-tools > * { flex: none; }
 .view-tools button { min-height: 32px; padding: 0 14px; font-size: 13px; font-weight: 400; background: transparent; }
 .view-tools button.square { width: 36px; padding: 0; }
@@ -716,28 +717,112 @@ dialog.dingbats { max-width: 560px; }
   .board-hints .hint-inline { font-size: 12px; }
 }
 
+/* Phones: the editor shows one section at a time (the board, the letters,
+   the settings or the test text), chosen with the tabs at the bottom, and
+   every control is at least 44 px. */
+.mobile-tabs { display: none; }
+
 @media (max-width: 900px) {
-  :root { --gutter: 16px; }
-  .topbar { flex-wrap: wrap; }
-  .top-actions { flex-wrap: wrap; }
-  .toolbar > * { max-width: 100%; }
-  .tools-pill { overflow-x: auto; scrollbar-width: none; }
-  .tools-pill .tool { flex: none; }
-  .app, .app.letters-hidden { grid-template-columns: minmax(0, 1fr); height: auto; row-gap: 20px; }
+  :root { --gutter: 12px; }
+  body:not([data-view="home"]) { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  body:not([data-view="home"]) :is(.ribbon, .credits) { display: none; }
+
+  /* Header: one row; autosave and the panel toggles aren't needed here. */
+  .topbar { flex-wrap: nowrap; gap: 6px; padding: 6px var(--gutter) 4px; }
+  .top-actions { flex-wrap: nowrap; gap: 4px; }
+  #toggleLetters, #toggleProps, #saveFont, .save-status { display: none; }
+  #exportOtf { width: 44px; padding: 0; }
+  #exportOtf .btn-label { display: none; }
+
+  .mobile-tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg); border-top: 1px solid var(--line);
+  }
+  body[data-view="home"] .mobile-tabs { display: none; }
+  .mobile-tabs button { min-height: 48px; border-radius: 16px; background: transparent; font-size: 13.5px; }
+  .mobile-tabs button[aria-pressed="true"] { background: var(--fg); color: #fff; }
+
+  .app, .app.letters-hidden, .app.props-hidden { grid-template-columns: minmax(0, 1fr); height: auto; padding: 8px var(--gutter) 0; }
   .zone { overflow: visible; }
-  .zone-center { order: -1; height: 82vh; margin: 0; border: 0; padding: 0; }
-  .zone-right { margin: 0; }
-  .app.letters-hidden .zone-left { display: none; }
-  .save-status { display: none; }
+  .zone-center {
+    height: calc(100vh - 136px); height: calc(100dvh - 136px - env(safe-area-inset-bottom, 0px));
+    min-height: 440px; margin: 0; border: 0; padding: 0;
+  }
+  .zone-right, .zone-left { margin: 0; padding: 0 0 20px; }
+  .app.letters-hidden .zone-left, .app.props-hidden .zone-right { visibility: visible; padding: 0 0 20px; margin: 0; }
+  body:not([data-mtab="letters"]) .zone-left,
+  body:not([data-mtab="props"]) .zone-right,
+  body:not([data-mtab="test"]) .testbar { display: none; }
+  /* The board stays laid out (the editor measures it) while another section shows. */
+  body:not([data-mtab="draw"]) .zone-center {
+    position: absolute; top: 0; left: var(--gutter); right: var(--gutter);
+    visibility: hidden; pointer-events: none;
+  }
+  .testbar { margin: 8px var(--gutter) 12px; padding: 16px; }
+  .test-view { max-height: 40vh; }
+  #testText { flex-basis: 100%; max-width: none; }
+
+  .toolbar > * { max-width: 100%; }
+  .tools-pill { flex-wrap: wrap; justify-content: center; width: 100%; }
+  .master-switch { margin: 0 auto; }
   .work { flex-direction: column; }
   .context-bar { flex-direction: row; flex-wrap: wrap; align-self: stretch; }
   .tool-group { display: flex; flex-wrap: wrap; align-items: center; padding: 0 6px; }
   .tool-group:not([hidden]) ~ .tool-group:not([hidden]) { border-top: 0; border-left: 1px solid var(--line); }
   .corner-radius { flex-direction: row; }
-  .corner-radius input[type="range"] { writing-mode: horizontal-tb; direction: ltr; width: 110px; height: 16px; }
+  .corner-radius input[type="range"] { writing-mode: horizontal-tb; direction: ltr; width: 110px; height: 24px; }
+  .corner-radius input[type="range"]::-webkit-slider-runnable-track { height: 2px; width: auto; background: linear-gradient(to right, var(--fg) var(--fill), var(--line) var(--fill)); }
+  .corner-radius input[type="range"]::-webkit-slider-thumb { margin-left: 0; margin-top: -7px; }
+  .board-title { padding: 12px 14px 0; }
+  .board-hints { top: 48px; left: 12px; max-width: calc(100% - 24px); }
+  /* One row that scrolls sideways: zoom and "Mano" first, the rest after. */
+  .view-tools {
+    margin: 0 8px 10px; max-width: calc(100% - 16px); flex-wrap: nowrap; justify-content: flex-start;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .view-tools::-webkit-scrollbar { display: none; }
+  .view-tools > * { flex: none; }
+  .view-tools label.inline { font-size: 13px; gap: 2px; padding-left: 8px; }
+  #zoomOut { order: 1; } #zoomLevel { order: 2; } #zoomIn { order: 3; } #zoomFit { order: 4; } #handTool { order: 5; }
+  #mirrorH { order: 6; } #mirrorV { order: 7; } #mirrorAxis { order: 8; }
+  .view-tools label.inline { order: 9; }
+  .touch-only { display: inline-flex; }
+  .toast { bottom: 24px; }
   .test-hint { margin-left: 0; }
   .credits { flex-wrap: wrap; }
   .credit-link { margin-left: 0; }
+
+  /* Touch targets: 44 px. */
+  button, select, input[type="text"], input[type="number"], textarea { min-height: 44px; }
+  .icon-btn, .context-bar .icon-btn, .piece-row .icon-btn { width: 44px; height: 44px; }
+  button.square, .view-tools button.square { width: 44px; min-height: 44px; }
+  button.small, .chip, .tools-pill .tool, .view-tools button, .kern-chip, .kern-scope, .kern .kern-group,
+  .alt-chip, .piece-label, .comp-name, .comp-center, .comp-remove, .bad-list button, .component-erased button,
+  .guide-char, .dingbat-opt, .home-card-actions button { min-height: 44px; }
+  .comp-name, .comp-center, .comp-remove { min-width: 44px; }
+  .view-tools select { min-height: 44px; }
+  .filter, .state { min-height: 44px; }
+  button.ghost, button.wide, button.primary, .select-pill, .select-pill select, #testText, #kernClear { min-height: 44px; }
+  button.link { min-height: 44px; padding: 12px 0; }
+  .sizes .chip { width: 44px; }
+  input[type="range"], .test-weight input { height: 44px; }
+  input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -11px; }
+  input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; }
+  input[type="checkbox"] { width: 22px; height: 22px; }
+  label.check { min-height: 44px; }
+  input[type="color"] { width: 52px; height: 44px; }
+  .zone-row button, .rows-editor button { min-width: 44px; }
+  .section > summary, .drafts summary { min-height: 44px; }
+  .cm-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+  #kernValue, .component input[type="number"] { min-height: 44px; }
+
+  /* Dialogs fit the screen. */
+  dialog, dialog.help, dialog.guide, dialog.dingbats { max-width: calc(100vw - 24px); padding: 20px; }
+  dialog input[type="text"] { width: 100%; }
+  .shortcuts { grid-template-columns: 1fr; gap: 2px; }
+  .shortcuts dd { margin-bottom: 8px; }
 }
 
 /* Moving the sketch: drag anywhere on the board. */

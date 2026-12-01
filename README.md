@@ -32,6 +32,14 @@ grilla:
   error al editar una letra.
 - **Abajo:** la barra **Probar** para escribir con tu fuente y ajustar el
   kerning.
+- **Pantallas pequeñas:** hasta 900 px de ancho (teléfonos y tabletas en
+  vertical) el editor muestra una sección a la vez, que se elige con las
+  pestañas de abajo: **Dibujar**, **Letras**, **Ajustes** y **Prueba**. Al
+  elegir una letra se vuelve a Dibujar. Los controles miden al menos 44 px y la
+  barra de vista se desliza hacia los lados (zoom y **Mano** primero). **Mano**
+  mueve la vista arrastrando, como mantener Espacio. Con 1280 × 720 todo cabe
+  sin recortes: la barra de vista queda bajo la letra, sin tapar la descendente,
+  y la barra de prueba usa una sola fila de controles.
 
 ## Qué se puede hacer
 

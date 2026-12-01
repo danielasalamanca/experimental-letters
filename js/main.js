@@ -620,6 +620,8 @@ function selectGlyph(char) {
   compSel = null;
   font.active = char;
   boldView = null;
+  // On a phone, choosing a letter takes you to it.
+  if (document.body.dataset.mtab !== "draw") showMobileTab("draw");
   if (master === "bold") refreshBold(font, char);
   updateThumb(prev);
   updateThumb(char);
@@ -945,7 +947,7 @@ function drawComponentBox(layer) {
 
 board.addEventListener("pointerdown", (evt) => {
   hideHints();
-  if (evt.button === 1 || (evt.button === 0 && spaceDown)) {
+  if (evt.button === 1 || (evt.button === 0 && (spaceDown || handMode))) {
     evt.preventDefault();
     const box = zoomBox ?? fitBox;
     action = { type: "pan", sx: evt.clientX, sy: evt.clientY, box: { ...box }, scale: board.getScreenCTM().a };
@@ -3484,9 +3486,27 @@ window.addEventListener("keydown", (e) => {
 function endPreview() {
   if (!spaceDown) return;
   spaceDown = false;
-  board.classList.remove("pan-ready");
+  board.classList.toggle("pan-ready", handMode);
   render(null);
 }
+
+// "Mano": drag to move the view, for touch screens (there is no Space key).
+let handMode = false;
+$("handTool").addEventListener("click", () => {
+  handMode = !handMode;
+  $("handTool").setAttribute("aria-pressed", String(handMode));
+  $("handTool").classList.toggle("active", handMode);
+  board.classList.toggle("pan-ready", handMode || spaceDown);
+});
+
+// --- Phone layout: one section at a time (see style.css, "Smaller screens") ---
+function showMobileTab(name, redraw = false) {
+  document.body.dataset.mtab = name;
+  document.querySelectorAll("#mobileTabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mtab === name)));
+  window.scrollTo(0, 0);
+  if (redraw) render(null);
+}
+document.querySelectorAll("#mobileTabs button").forEach((b) => b.addEventListener("click", () => showMobileTab(b.dataset.mtab, b.dataset.mtab === "draw")));
 
 window.addEventListener("keyup", (e) => { if (e.key === " ") endPreview(); });
 // Releasing space while the window lost focus would leave it stuck.
@@ -4299,6 +4319,7 @@ const testbar = initTestbar({
   // A letter's kerning groups: "Esta letra › Grupos de kerning", on the field of that side.
   editGroups: (char, side) => {
     selectGlyph(char);
+    showMobileTab("props");
     showPanel("glyph");
     $("kernGroupsBox").open = true;
     const field = $(side === "left" ? "groupLeft" : "groupRight");

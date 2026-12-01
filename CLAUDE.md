@@ -49,6 +49,8 @@ When checking changes in the browser, prefer `http://127.0.0.1:8123` over `local
 
 **Followed spacing.** Alternates, ¡ ¿ and accented letters (`syncComposites`, unless `glyph.ownSpacing`) take width or sidebearings from another glyph: call `syncSpacing` after changing them.
 
+**Layout.** From 900 px down `style.css` shows one section at a time (`body[data-mtab]`, set by `showMobileTab`; `selectGlyph` returns to the board). The board stays laid out but invisible while another tab shows: `getScreenCTM()` is null on a `display: none` SVG, so never hide it that way.
+
 **Editor (`js/main.js`).** The main module holds UI state (`font`, current `tool`, `action` for the drag in progress, selections) and wires the panels, tools and keyboard shortcuts. Pointer handling is a single `pointerdown`/move/up flow dispatching on `tool` and `action.type`. `checkpoint()` before any change makes it undoable; `history.js` keeps the snapshots, sharing unchanged glyphs' JSON between steps. Fonts persist in localStorage via `library.js`, which also builds and reads the all-fonts .json backup; `rescate/index.html` is a standalone page that writes that same format from the editor's old address (storage belongs to the address).
 
 Parts of the UI live in their own modules, which get what they need from main.js through an `init…({ getFont, … })` call instead of reading its variables: `export.js` (font files and SVG/PNG images), `testbar.js` (test text and kerning) `guide.js` ("¿Por dónde empiezo?") and `home.js` (the start page with a card per saved font; main.js switches between it and the editor with `body[data-view]`, `goTo` and `#editor` in the address). New UI pieces should follow that pattern.

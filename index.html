@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&family=Familjen+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
   <link rel="stylesheet" href="style.css?v=128">
 </head>
-<body>
+<body data-mtab="draw">
   <script>document.body.dataset.view = location.hash === "#editor" ? "editor" : "home";</script>
   <header class="topbar">
     <button id="homeBtn" type="button" class="icon-btn" title="Volver al inicio (tus tipografías)" aria-label="Volver al inicio"><img src="img/home.svg" width="18" height="18" alt=""></button>
@@ -35,7 +35,7 @@
       <button id="redo" type="button" class="icon-btn" title="Rehacer (Cmd/Ctrl + Shift + Z)" aria-label="Rehacer"><img src="img/redo.svg" width="18" height="18" alt=""></button>
       <button id="toggleProps" type="button" class="icon-btn" title="Ocultar las propiedades (Tab oculta los dos paneles)" aria-label="Ocultar las propiedades" aria-expanded="true"><img src="img/sidebar-right.svg" width="18" height="18" alt=""></button>
       <button id="saveFont" type="button" title="Guarda la tipografía en este navegador (además se guarda sola)">Guardar</button>
-      <button id="exportOtf" type="button" class="primary" title="Descarga la fuente instalable (.otf)"><img src="img/export.svg" width="18" height="18" alt=""> Exportar fuente</button>
+      <button id="exportOtf" type="button" class="primary" aria-label="Exportar fuente" title="Descarga la fuente instalable (.otf)"><img src="img/export.svg" width="18" height="18" alt=""> <span class="btn-label">Exportar fuente</span></button>
       <button id="helpBtn" type="button" class="icon-btn" title="Ayuda y atajos" aria-label="Ayuda y atajos"><img src="img/help.svg" width="18" height="18" alt=""></button>
     </div>
   </header>
@@ -207,6 +207,7 @@
           <output id="zoomLevel" title="Zoom">100%</output>
           <button id="zoomIn" type="button" class="square" title="Acercar (+)" aria-label="Acercar">+</button>
           <button id="zoomFit" type="button" title="Ajustar a la ventana (0)">Ajustar</button>
+          <button id="handTool" type="button" class="touch-only" aria-pressed="false" title="Mover la vista: con esto activo, arrastrar en la mesa la desplaza (como mantener Espacio)">Mano</button>
         </div>
         <div id="toast" class="toast" role="status" hidden></div>
       </div>
@@ -562,6 +563,14 @@
     <p><em>Librerías</em>opentype.js (MIT) · Clipper, Angus Johnson (Boost)</p>
     <a class="credit-link" href="https://github.com/danielasalamanca">github.com/danielasalamanca · 2026</a>
   </footer>
+
+  <!-- Phones show one section at a time (see "Smaller screens" in style.css). -->
+  <nav class="mobile-tabs" id="mobileTabs" aria-label="Secciones del editor">
+    <button type="button" data-mtab="draw" aria-pressed="true">Dibujar</button>
+    <button type="button" data-mtab="letters" aria-pressed="false">Letras</button>
+    <button type="button" data-mtab="props" aria-pressed="false">Ajustes</button>
+    <button type="button" data-mtab="test" aria-pressed="false">Prueba</button>
+  </nav>
 
   <dialog id="guideDialog" class="help guide">
     <form method="dialog">
