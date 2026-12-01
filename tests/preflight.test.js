@@ -66,3 +66,12 @@ test("the vertical extent follows the curve, not its handles", () => {
   assert.deepEqual(verticalExtent([contour]), [0, 3]);
   assert.equal(verticalExtent([]), null);
 });
+
+test("the tall-ink warning lists letters, not the case marks that make them tall", () => {
+  const font = drawn("A");
+  font.glyphs["´"].cells = ["0,10"];
+  const outside = preflight(font).issues.find((i) => i.id === "outside");
+  assert.match(outside.detail, /^Á\./);
+  assert.doesNotMatch(outside.detail, /case/);
+  assert.match(outside.title, /^1 letra pasa/);
+});

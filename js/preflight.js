@@ -3,6 +3,7 @@
 // glyphs, and export.js to warn before downloading.
 
 import { exportChars } from "./model.js";
+import { caseOf } from "./charset.js";
 import { glyphFinalContours, verticalExtent } from "./shapes.js";
 import { mastersReport, normalizeAxis } from "./masters.js";
 
@@ -63,7 +64,8 @@ export function preflight(font, { weight = normalizeAxis(font.axis).min } = {}) 
     }
   }
   const { ascender, descender } = font.metrics;
-  const outside = letters.filter((k) => {
+  // Case marks only exist as parts of the capitals, which are listed themselves.
+  const outside = letters.filter((k) => !caseOf(k)).filter((k) => {
     const extent = verticalExtent(glyphFinalContours(font, font.glyphs[k]));
     const slack = 1 / font.cell; // one unit
     return extent && (extent[0] < descender - slack || extent[1] > ascender + slack);
