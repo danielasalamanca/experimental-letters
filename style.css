@@ -212,8 +212,8 @@ body:not([data-view="home"]) .home { display: none; }
   grid-template-columns: var(--lw) minmax(0, 1fr) var(--rw);
   column-gap: 0;
   /* Fills what the header and the test bar leave (main.js measures them into
-     --chrome-h; down to 560px, below that the page scrolls). */
-  height: max(560px, calc(100vh - var(--chrome-h, calc(160px + var(--test-h)))));
+     --chrome-h; down to 400px, below that the page scrolls). */
+  height: max(400px, calc(100vh - var(--chrome-h, calc(160px + var(--test-h)))));
   padding: 12px var(--gutter) 0;
 }
 .zone { min-height: 0; overflow: auto; scrollbar-width: thin; }
@@ -402,15 +402,15 @@ body.master-bold .board-card { box-shadow: 0 0 0 2px var(--fg); }
 .board-hints .hint-inline:empty { display: none; }
 .hint-inline { font-size: 12.5px; color: var(--muted); }
 
-/* View options: a pill floating at the bottom center of the board. */
+/* View options: a pill under the board (in the layout, so it never covers the
+   descender); it wraps onto a second row before cutting anything off. */
 .view-tools {
-  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2;
-  max-width: calc(100% - 32px); overflow-x: auto; scrollbar-width: none;
-  display: flex; align-items: center; gap: 2px; padding: 4px;
+  order: 3; align-self: center; flex: none; margin: 0 16px 14px;
+  max-width: calc(100% - 32px);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; padding: 4px;
   background: color-mix(in srgb, #ededea 94%, transparent);
   border-radius: 20px;
 }
-.view-tools::-webkit-scrollbar { display: none; }
 .view-tools > * { flex: none; }
 .view-tools button { min-height: 32px; padding: 0 14px; font-size: 13px; font-weight: 400; background: transparent; }
 .view-tools button.square { width: 36px; padding: 0; }
@@ -556,7 +556,7 @@ label.check { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .test-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .test-title { font-size: 30px; font-weight: 500; letter-spacing: -0.01em; line-height: 1; margin-right: 8px; }
 #testText {
-  flex: 0 1 320px; min-width: 140px; min-height: 38px; max-height: 120px; resize: vertical;
+  flex: 1 1 140px; max-width: 320px; min-width: 140px; min-height: 38px; max-height: 120px; resize: vertical;
   padding: 9px 18px; border-radius: 19px; background: var(--bg); font-size: 15px; line-height: 1.3;
 }
 .select-pill {
@@ -570,8 +570,8 @@ label.check { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .sizes .chip:hover:not(:disabled) { background: var(--chip-hover); }
 .sizes .chip.active { background: var(--fg); color: #fff; }
 .test-weight { display: flex; align-items: center; gap: 12px; font-weight: 500; }
-.test-weight input { width: 110px; }
-.test-weight output { min-width: 64px; font-family: var(--mono); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.test-weight input { width: 90px; }
+.test-weight output { min-width: 56px; font-family: var(--mono); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .kern {
   display: flex; align-items: center; gap: 4px;
   min-height: 36px; padding: 0 4px 0 14px; border: 1px solid var(--fg); border-radius: 18px;
@@ -695,10 +695,25 @@ dialog.dingbats { max-width: 560px; }
   .app { --lw: 232px; --rw: 290px; }
   .tool kbd { display: none; }
   .tools-pill .tool { padding: 0 11px; }
+  .view-tools { margin: 0 8px 12px; max-width: calc(100% - 16px); }
+  .view-tools button { padding: 0 10px; }
+  .view-tools label.inline { padding-left: 8px; }
+  .testbar { padding: 14px 20px 12px; gap: 10px; }
+  .test-controls { gap: 8px 10px; }
+  .test-title { font-size: 24px; margin-right: 2px; }
+}
+
+/* Short screens (a laptop at 1280 × 720): the test bar uses less height. */
+@media (max-height: 800px) and (min-width: 901px) {
+  .test-view { max-height: 18vh; }
+  .testbar { margin-top: 8px; margin-bottom: 8px; }
 }
 
 @media (max-width: 1100px) {
+  .app { --lw: 200px; --rw: 256px; }
   .view-tools label.inline { font-size: 0; gap: 0; padding-left: 4px; }
+  .board-hints { max-width: 190px; }
+  .board-hints .hint-inline { font-size: 12px; }
 }
 
 @media (max-width: 900px) {
