@@ -151,17 +151,148 @@ function winding([px, py], polys) {
 }
 
 // +1 if the ink is on the left of the contour's direction, -1 if on the right.
+// Asked beside the longest side: a tiny stub left where two roundings meet can
+// run backwards, and would thin the whole contour instead of thickening it.
 function inkSide(polys, ci) {
   const pts = polys[ci];
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], b = pts[(i + 1) % pts.length];
-    const t = unit(sub(b, a));
-    if (!t) continue;
-    const eps = Math.min(1e-3, Math.hypot(...sub(b, a)) / 4);
-    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    return winding([mid[0] - t[1] * eps, mid[1] + t[0] * eps], polys) !== 0 ? 1 : -1;
+  const length = (i) => Math.hypot(...sub(pts[(i + 1) % pts.length], pts[i]));
+  let longest = 0;
+  for (let i = 1; i < pts.length; i++) if (length(i) > length(longest)) longest = i;
+  const a = pts[longest], b = pts[(longest + 1) % pts.length];
+  const t = unit(sub(b, a));
+  if (!t) return 1;
+  const eps = Math.min(1e-3, length(longest) / 4);
+  const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  return winding([mid[0] - t[1] * eps, mid[1] + t[0] * eps], polys) !== 0 ? 1 : -1;
+}
+
+// Nodes closer together than this (cells) are one corner for thickening: what
+// is left where roundings meet are tiny stubs, often running backwards, whose
+// own directions would send each node a different way and open a notch.
+const STUB = 0.15;
+
+// For every node, the first and last node of the run of stubs it belongs to.
+function stubRuns(nodes) {
+  const n = nodes.length;
+  const short = nodes.map((a, i) => Math.hypot(nodes[(i + 1) % n].x - a.x, nodes[(i + 1) % n].y - a.y) < STUB);
+  const first = short.findIndex((_, i) => !short[(i - 1 + n) % n]);
+  const runs = nodes.map((_, i) => [i, i]);
+  if (first < 0) return runs; // all of it is tiny: nothing to tell apart
+  for (let k = 0; k < n;) {
+    const s = (first + k) % n;
+    let len = 1;
+    while (short[(s + len - 1) % n]) len++;
+    for (let m = 0; m < len; m++) runs[(s + m) % n] = [s, (s + len - 1) % n];
+    k += len;
   }
-  return 1;
+  return runs;
+}
+
+// Where the lines through `p` along `u` and through `q` along `v` cross, as the
+// distance to travel from each point; null if they are (nearly) parallel.
+function crossing(p, u, q, v) {
+  const den = u[0] * v[1] - u[1] * v[0];
+  if (Math.abs(den) < 0.05 * Math.hypot(...u) * Math.hypot(...v)) return null;
+  const w = sub(q, p);
+  return [(w[0] * v[1] - w[1] * v[0]) / den, (w[0] * u[1] - w[1] * u[0]) / den];
+}
+
+// Whether the contour goes from node `i` to node `j` (and on to the straight
+// side after it) without ever turning back on itself. `a` is the node before
+// `i`; stubs are too short to say anything.
+function smoothRun(nodes, a, i, j) {
+  const n = nodes.length;
+  const at = (node) => [node.x, node.y];
+  let heading = unit(sub(at(nodes[i]), at(nodes[a])));
+  for (let k = i; ; k = (k + 1) % n) {
+    const p = nodes[k], q = nodes[(k + 1) % n];
+    const chord = sub(at(q), at(p));
+    if (Math.hypot(...chord) >= STUB || k === j) {
+      for (const t of [unit(p.out ?? chord) ?? unit(chord), unit(q.in ? [-q.in[0], -q.in[1]] : chord) ?? unit(chord)]) {
+        if (!t) continue;
+        if (heading[0] * t[0] + heading[1] * t[1] < -0.2) return false;
+        heading = t;
+      }
+    }
+    if (k === j) return true;
+  }
+}
+
+// An inner corner rounded more tightly than the weight added: past the point
+// where its two straight sides now cross there is no room for the round, and
+// its nodes would stick out as little teeth. They all close into that point.
+function sharpenTightCorners(nodes, moved, reach, side) {
+  const n = nodes.length;
+  const at = (node) => [node.x, node.y];
+  const length = (i) => Math.hypot(...sub(at(nodes[(i + 1) % n]), at(nodes[i])));
+  const anchor = (i) => !nodes[i].out && !nodes[(i + 1) % n].in && length(i) >= STUB;
+  for (let a = 0; a < n; a++) {
+    if (!anchor(a)) continue;
+    const i = (a + 1) % n; // the corner starts where this straight side ends
+    let j = i, around = 0;
+    while (!anchor(j) && around <= reach) { around += length(j); j = (j + 1) % n; }
+    if (j === i || around > reach || !anchor(j)) continue;
+    const tin = unit(sub(at(nodes[i]), at(nodes[a])));
+    const tout = unit(sub(at(nodes[(j + 1) % n]), at(nodes[j])));
+    // Only a corner that turns away from the ink, and rounded smoothly from one side into the other.
+    if ((tin[1] * tout[0] - tin[0] * tout[1]) * side <= 0) continue;
+    if (!smoothRun(nodes, a, i, j)) continue;
+    const t = crossing(at(moved[i]), tin, at(moved[j]), tout);
+    // On a corner with room, the first node comes before the crossing and the last one after it.
+    if (!t || (t[0] >= -1e-6 && t[1] <= 1e-6)) continue;
+    const p = [moved[i].x + tin[0] * t[0], moved[i].y + tin[1] * t[0]];
+    if (Math.hypot(...sub(p, at(nodes[i]))) > reach) continue;
+    for (let k = i; ; k = (k + 1) % n) {
+      [moved[k].x, moved[k].y] = p;
+      if (k !== i && moved[k].in) moved[k].in = [0, 0];
+      if (k !== j && moved[k].out) moved[k].out = [0, 0];
+      if (k === j) break;
+    }
+  }
+}
+
+// A curve whose handles reach past the point where their two directions cross
+// turns into a wave: it happens when thickening stretches a small corner much
+// more one way than the other. Where the Regular's curve didn't wave, its
+// directions are stretched like the curve itself (smooth nodes stay smooth) and
+// its handles go back to the same share of the way to where they cross.
+function untwist(before, after) {
+  const n = after.nodes.length;
+  const nodes = after.nodes.map((q) => ({ ...q, in: q.in && [...q.in], out: q.out && [...q.out] }));
+  const shares = (a, b) => {
+    const u = a.out && unit(a.out), v = b.in && unit(b.in);
+    const t = u && v && crossing([a.x, a.y], u, [b.x, b.y], v);
+    if (!t || t[0] <= 0 || t[1] <= 0) return null;
+    return { u, v, reach: t, share: [Math.hypot(...a.out) / t[0], Math.hypot(...b.in) / t[1]] };
+  };
+  const waves = (s) => !s || s.share.some((v) => v > 1);
+  const aim = (h, dir) => dir && h && [dir[0] * Math.hypot(...h), dir[1] * Math.hypot(...h)];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const a = before.nodes[i], b = before.nodes[j];
+    // Only small corners: tilting the end of a long curve would reshape it.
+    const curved = (k) => before.nodes[k].out || before.nodes[(k + 1) % n].in;
+    const long = (k) => curved(k) && Math.hypot(before.nodes[(k + 1) % n].x - before.nodes[k].x, before.nodes[(k + 1) % n].y - before.nodes[k].y) > 1;
+    if ([(i - 1 + n) % n, i, j].some(long)) continue;
+    const was = shares(a, b);
+    if (waves(was) || !waves(shares(nodes[i], nodes[j]))) continue;
+    const ratio = [[b.x - a.x, nodes[j].x - nodes[i].x], [b.y - a.y, nodes[j].y - nodes[i].y]]
+      .map(([o, q]) => (o * q > 0 ? q / o : 1));
+    const stretch = (v) => unit([v[0] * ratio[0], v[1] * ratio[1]]);
+    for (const [k, side, other, dir] of [[i, "out", "in", was.u], [j, "in", "out", was.v]]) {
+      const old = before.nodes[k][other] && unit(before.nodes[k][other]);
+      const smooth = old && old[0] * dir[0] + old[1] * dir[1] < -0.98;
+      const tilted = stretch(dir);
+      if (!tilted) continue;
+      nodes[k][side] = aim(nodes[k][side], tilted);
+      if (smooth) nodes[k][other] = aim(nodes[k][other], [-tilted[0], -tilted[1]]);
+    }
+    const is = shares(nodes[i], nodes[j]);
+    if (!is) continue;
+    nodes[i].out = is.u.map((v) => v * was.share[0] * is.reach[0]);
+    nodes[j].in = is.v.map((v) => v * was.share[1] * is.reach[1]);
+  }
+  return { ...after, nodes };
 }
 
 export function thickenOutline(outline, d, dy = d) {
@@ -171,14 +302,18 @@ export function thickenOutline(outline, d, dy = d) {
     const n = nodes.length;
     const side = inkSide(polys, ci);
     const at = (node) => [node.x, node.y];
-    const moved = nodes.map((node, i) => {
-      const prev = nodes[(i - 1 + n) % n], next = nodes[(i + 1) % n];
+    const runs = stubRuns(nodes);
+    const moved = nodes.map((own, i) => {
+      // A run of stubs moves as one, by what its two outer sides say.
+      const [s, e] = runs[i];
+      const node = nodes[s], last = nodes[e];
+      const prev = nodes[(s - 1 + n) % n], next = nodes[(e + 1) % n];
       const from = prev.out ? [prev.x + prev.out[0], prev.y + prev.out[1]] : at(prev);
       const to = next.in ? [next.x + next.in[0], next.y + next.in[1]] : at(next);
       let tin = unit(node.in ? [-node.in[0], -node.in[1]] : sub(at(node), from)) ?? unit(sub(at(node), at(prev)));
-      let tout = unit(node.out ? node.out : sub(to, at(node))) ?? unit(sub(at(next), at(node)));
+      let tout = unit(last.out ? last.out : sub(to, at(last))) ?? unit(sub(at(next), at(last)));
       tin ??= tout; tout ??= tin;
-      if (!tin) return { x: node.x, y: node.y, in: node.in && [...node.in], out: node.out && [...node.out] };
+      if (!tin) return { x: own.x, y: own.y, in: own.in && [...own.in], out: own.out && [...own.out] };
       // Away from the ink: the right of the direction when the ink is on the left.
       const away = (t) => [t[1] * side, -t[0] * side];
       const n1 = away(tin), n2 = away(tout);
@@ -196,13 +331,26 @@ export function thickenOutline(outline, d, dy = d) {
           const p2 = b.in ? [b.x + b.in[0], b.y + b.in[1]] : at(b);
           return cubicPoint(at(a), p1, p2, at(b), t);
         };
-        const pIn = near(prev, node, 0.9), pOut = near(node, next, 0.1);
+        const pIn = near(prev, node, 0.9), pOut = near(last, next, 0.1);
         const m = unit(sub([(pIn[0] + pOut[0]) / 2, (pIn[1] + pOut[1]) / 2], at(node))) ?? n1;
         const inside = winding([node.x + m[0] * 1e-3, node.y + m[1] * 1e-3], polys) !== 0;
         v = inside ? [-m[0], -m[1]] : m;
       }
-      return { x: node.x + v[0] * d, y: node.y + v[1] * dy, in: node.in && [...node.in], out: node.out && [...node.out] };
+      return { x: own.x + v[0] * d, y: own.y + v[1] * dy, in: own.in && [...own.in], out: own.out && [...own.out] };
     });
+    sharpenTightCorners(nodes, moved, 3 * Math.max(d, dy), side);
+    // A side shorter than what it shrinks by (the arc of a tight inner corner)
+    // comes out backwards, as a little beak: it closes into a single point.
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (runs[i][0] === runs[j][0]) continue;
+      const was = sub(at(nodes[j]), at(nodes[i])), is = sub(at(moved[j]), at(moved[i]));
+      if (was[0] * is[0] + was[1] * is[1] >= 0) continue;
+      const mid = [(moved[i].x + moved[j].x) / 2, (moved[i].y + moved[j].y) / 2];
+      for (const k of [i, j]) [moved[k].x, moved[k].y] = mid;
+      if (moved[i].out) moved[i].out = [0, 0];
+      if (moved[j].in) moved[j].in = [0, 0];
+    }
     // Handles grow (or shrink) with the distance between their nodes.
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
@@ -306,8 +454,45 @@ const metricLines = (font) => {
 // when any of it changes, the master is made again.
 const boldParams = (font) => {
   const { thicken, contrast } = normalizeAxis(font.axis);
-  return `v2:${thicken}:${contrast}:${metricLines(font).join(",")}:${font.overshoot}:${font.cell}`;
+  return `v4:${thicken}:${contrast}:${metricLines(font).join(",")}:${font.overshoot}:${font.cell}`;
 };
+
+// How far below (or above) a metric line the thickened drawing is squeezed
+// back so that it ends on the line again, in cells.
+const BAND = 1;
+
+// Keeps the heights of a thickened contour. What grew past a metric line is
+// brought back by squeezing the strip next to the line, handles included, so
+// round corners stay round (moving back only the nodes on the line would leave
+// the ones just beside it higher: a notch). Nodes on the line end up exactly
+// where they were.
+function keepHeights(before, after, lines, zone) {
+  const onLine = before.nodes.map((n) => lines.some((line) => Math.abs(n.y - line) <= zone));
+  const squeezes = [];
+  for (const line of lines) {
+    for (const dir of [1, -1]) { // 1: the top of the ink on this line; -1: its bottom
+      const pushed = before.nodes.map((n, i) => [n.y, (after.nodes[i].y - n.y) * dir])
+        .filter(([y, grown]) => Math.abs(y - line) <= zone && grown > 1e-6);
+      if (!pushed.length) continue;
+      const edge = dir * Math.max(...pushed.map(([y]) => y * dir));
+      squeezes.push({ dir, edge, grown: Math.max(...pushed.map(([, g]) => g)) });
+    }
+  }
+  const height = (y) => squeezes.reduce((v, { dir, edge, grown }) => {
+    const from = edge * dir - BAND, up = v * dir;
+    // (Handles of small arcs can reach a little further than the nodes grew.)
+    if (up <= from || up > edge * dir + grown + BAND) return v;
+    return dir * (from + ((up - from) * BAND) / (BAND + grown));
+  }, y);
+  return {
+    ...after,
+    nodes: after.nodes.map((n, i) => {
+      const y = onLine[i] ? before.nodes[i].y : height(n.y);
+      const handle = (h) => h && [h[0], height(n.y + h[1]) - height(n.y)];
+      return { ...n, y, in: handle(n.in), out: handle(n.out) };
+    }),
+  };
+}
 
 // A new bold master for a letter: its Regular thickened by `font.axis.thicken`
 // on vertical strokes and `contrast` times that on horizontal ones. Points on
@@ -323,14 +508,10 @@ export function makeBold(font, glyph) {
   const thick = thickenOutline(regOutline, d, d * contrast);
   const lines = metricLines(font);
   const zone = cellsOf(font, font.overshoot ?? 0) + 1e-6;
-  const outline = thick.map((c, ci) => ({
-    ...c,
-    nodes: c.nodes.map((n, ni) => {
-      const y0 = regOutline[ci].nodes[ni].y;
-      const onLine = lines.some((line) => Math.abs(y0 - line) <= zone);
-      return { ...n, x: n.x + d, y: onLine ? y0 : n.y };
-    }),
-  }));
+  const outline = thick.map((c, ci) => {
+    const kept = untwist(regOutline[ci], keepHeights(regOutline[ci], c, lines, zone));
+    return { ...kept, nodes: kept.nodes.map((n) => ({ ...n, x: n.x + d })) };
+  });
   return boldGlyph(font, glyph, {
     outline, cols: glyph.cols + (regular.length ? 2 * d : 0), auto: true, source: boldSource(font, regular),
   });

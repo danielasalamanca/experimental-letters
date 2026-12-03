@@ -6,6 +6,7 @@ import {
 } from "../js/masters.js";
 import { commandsToOutline, outlineToCommands } from "../js/nodes.js";
 import { normalizeFont, advanceWidth, createGlyph } from "../js/model.js";
+import { verticalExtent } from "../js/shapes.js";
 
 const square = (x0, y0, x1, y1, ccw = true) => {
   const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -225,4 +226,95 @@ test("a stored automatic bold master is made again when its settings change", ()
   again.auto = false;
   f.axis.contrast = 0.2;
   assert.equal(refreshBold(f, "l"), again);
+});
+
+// A V drawn with nodes had a tiny stub running backwards at the start of its
+// contour: the side of the ink was read from it and the "bold" came out 22 %
+// thinner than the Regular.
+test("a tiny backwards stub doesn't make thickening thin the letter", () => {
+  const nodes = [[2, 1], [2, 0.98], [2, 1.02], [2, 2], [0, 2], [0, 0], [2, 0]]
+    .map(([x, y]) => ({ x, y, in: null, out: null }));
+  const [out] = thickenOutline([{ closed: true, nodes }], 0.2);
+  const xs = out.nodes.map((n) => n.x);
+  assert.ok(Math.abs(Math.max(...xs) - 2.2) < 1e-6 && Math.abs(Math.min(...xs) + 0.2) < 1e-6, `${xs}`);
+  // The stub moves as one with its side.
+  for (const n of out.nodes.slice(0, 3)) assert.ok(Math.abs(n.x - 2.2) < 1e-6, `${n.x}`);
+});
+
+// Round corners next to a metric line used to leave a notch: the node on the
+// line was put back, the one just under it stayed higher.
+test("the automatic bold keeps round corners smooth under the metric lines", () => {
+  const f = normalizeFont(null);
+  const top = f.metrics.capHeight, r = 0.5;
+  const node = (x, y, i = null, o = null) => ({ x, y, in: i, out: o });
+  // The top right corner as three arcs, with nodes just below and just inside
+  // the overshoot zone of the cap height (12 units, 0.24 cells).
+  const angles = [0, 25, 33, 90];
+  const arc = angles.map((deg, i) => {
+    const t = (deg * Math.PI) / 180;
+    const handle = (other) => (4 / 3) * Math.tan(((other - deg) * Math.PI) / 720) * r;
+    const along = (h) => h && [-Math.sin(t) * h, Math.cos(t) * h];
+    return node(3 - r + r * Math.cos(t), top - r + r * Math.sin(t),
+      i > 0 ? along(handle(angles[i - 1])) : null, i < 3 ? along(handle(angles[i + 1])) : null);
+  });
+  f.glyphs.I.outline = [{ closed: true, nodes: [
+    node(0, 0), node(3, 0), ...arc, node(r, top, null, [-0.2761, 0]), node(0, top - r, [0, 0.2761]),
+  ] }];
+  f.glyphs.I.cols = 3;
+  const bold = outlineToCommands(makeBold(f, f.glyphs.I).outline);
+  const [lo, hi] = verticalExtent(bold);
+  assert.ok(Math.abs(hi - top) < 1e-6 && Math.abs(lo) < 1e-6, `${lo} ${hi}`);
+  // Up the right side and round the corner, the outline only ever rises.
+  const right = bold[0].filter((c) => c.type !== "Z" && c.x > 2)
+    .filter((c, i, all) => i === 0 || Math.hypot(c.x - all[i - 1].x, c.y - all[i - 1].y) > 1e-9);
+  const low = right.findIndex((c) => Math.abs(c.y) < 1e-6);
+  const upward = [...right.slice(low), ...right.slice(0, low)];
+  upward.reduce((y, c) => { assert.ok(c.y >= y - 1e-6, `baja a ${c.y} después de ${y}`); return c.y; }, -1);
+});
+
+// The bottom of the counter of a V: rounded more tightly than the weight
+// added, its nodes stuck out past the walls as two little teeth.
+test("a tight inner corner closes into a sharp one when thickened", () => {
+  const node = (x, y, i = null, o = null) => ({ x, y, in: i, out: o });
+  const k = 0.3 * 0.5523;
+  const nodes = [
+    node(0, 0), node(4, 0), node(4, 4), node(3, 4),
+    node(3, 1.3, null, [0, -k]), node(2.7, 1, [k, 0]),
+    node(1.3, 1, null, [-k, 0]), node(1, 1.3, [0, -k]),
+    node(1, 4), node(0, 4),
+  ];
+  const [out] = thickenOutline([{ closed: true, nodes }], 0.4, 0.24);
+  for (const [i, x] of [[4, 2.6], [5, 2.6], [6, 1.4], [7, 1.4]]) {
+    const n = out.nodes[i];
+    assert.ok(Math.abs(n.x - x) < 1e-6 && Math.abs(n.y - 1.24) < 1e-6, `${i}: ${n.x}, ${n.y}`);
+  }
+  // Rounded more widely than the weight added, it stays round.
+  const [light] = thickenOutline([{ closed: true, nodes }], 0.1);
+  assert.ok(light.nodes[4].y - light.nodes[5].y > 0.1 && light.nodes[4].x - light.nodes[5].x > 0.1);
+});
+
+// The foot of an X: a small corner on the baseline, stretched three times as
+// wide by the bold with its height kept, came out as a wave.
+test("a small rounded foot doesn't turn into a wave in the automatic bold", () => {
+  const f = normalizeFont(null);
+  const node = (x, y, i = null, o = null) => ({ x, y, in: i, out: o });
+  const nodes = [
+    node(0, 2), node(0, 0.231, null, [0, -0.06]),
+    node(0.072, 0.091, [-0.04, 0.03], [0.04, -0.03]),
+    node(0.227, 0.066, [-0.05, -0.02], [0.2, 0.066]),
+    node(0.9, 0.3), node(0.9, 2),
+  ];
+  f.glyphs.I = { ...createGlyph(1, f.metrics), outline: [{ closed: true, nodes }] };
+  const bold = makeBold(f, f.glyphs.I).outline[0].nodes;
+  const a = bold.reduce((best, n) => (n.x < 0.5 && n.y < 0.5 && n.y > best.y ? n : best), { y: -1 });
+  const b = bold[(bold.indexOf(a) + 1) % bold.length];
+  const p = [[a.x, a.y], [a.x + a.out[0], a.y + a.out[1]], [b.x + b.in[0], b.y + b.in[1]], [b.x, b.y]];
+  // No inflection: the curve bends the same way from end to end.
+  const bends = [];
+  for (let t = 0.05; t < 1; t += 0.05) {
+    const d1 = [0, 1].map((c) => 3 * ((1 - t) ** 2 * (p[1][c] - p[0][c]) + 2 * (1 - t) * t * (p[2][c] - p[1][c]) + t * t * (p[3][c] - p[2][c])));
+    const d2 = [0, 1].map((c) => 6 * ((1 - t) * (p[2][c] - 2 * p[1][c] + p[0][c]) + t * (p[3][c] - 2 * p[2][c] + p[1][c])));
+    bends.push(d1[0] * d2[1] - d1[1] * d2[0]);
+  }
+  assert.ok(bends.every((v) => v > -1e-9) || bends.every((v) => v < 1e-9), bends.map((v) => v.toFixed(4)).join(" "));
 });
