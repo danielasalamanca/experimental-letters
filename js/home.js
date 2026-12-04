@@ -31,7 +31,7 @@ const when = (time) => {
   return `${day} · ${hour}`;
 };
 
-export function initHome({ grid, empty, getLibrary, getFont, onOpen, onDuplicate, onDownload, onDelete }) {
+export function initHome({ grid, empty, getLibrary, getFont, onOpen, onTry, onDuplicate, onDownload, onDelete }) {
   // The previews are redrawn only when a font has been saved again.
   const previews = new Map(); // id -> { key, html }
 
@@ -80,6 +80,11 @@ export function initHome({ grid, empty, getLibrary, getFont, onOpen, onDuplicate
     meta.append(name, info);
     const actions = document.createElement("div");
     actions.className = "home-card-actions";
+    const test = document.createElement("button");
+    test.type = "button";
+    test.textContent = "Probar";
+    test.title = "Abre la página de pruebas con esta tipografía";
+    test.addEventListener("click", () => onTry(entry.id));
     const dup = document.createElement("button");
     dup.type = "button";
     dup.textContent = "Duplicar";
@@ -94,7 +99,7 @@ export function initHome({ grid, empty, getLibrary, getFont, onOpen, onDuplicate
     del.className = "danger";
     del.textContent = "Eliminar";
     del.addEventListener("click", () => onDelete(entry.id));
-    actions.append(save, dup, del);
+    actions.append(test, save, dup, del);
     node.append(open, meta, actions);
     return node;
   }

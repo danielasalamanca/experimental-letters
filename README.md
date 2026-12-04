@@ -30,6 +30,11 @@ grilla:
   desde otra letra. **Toda la fuente**: forma global, grilla, métricas,
   tipografía, pesos y exportar. Así un ajuste global nunca se cambia por
   error al editar una letra.
+- **Pruebas** (botón de arriba, dirección `#pruebas`): una página aparte para
+  probar la fuente tal como quedará instalada, al estilo de Font Gauntlet:
+  título, pangrama, párrafo, cascada de tamaños y todos los glifos; tamaño,
+  peso (con animación), tracking, interlínea, mayúsculas, kerning,
+  alternativas y colores. Desde ahí se descarga el .ttf variable.
 - **Abajo:** la barra **Probar** para escribir con tu fuente y ajustar el
   kerning.
 - **Pantallas pequeñas:** hasta 900 px de ancho (teléfonos y tabletas en

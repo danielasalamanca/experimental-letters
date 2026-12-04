@@ -18,6 +18,7 @@ import { initHome } from "./home.js";
 import { History } from "./history.js";
 import { initExport, baseName, downloadBlob, syncExportKinds } from "./export.js";
 import { initTestbar } from "./testbar.js";
+import { initSpecimen } from "./specimen.js";
 import { initGuide } from "./guide.js";
 import {
   AXES, axisRows, mirrorKeys, translate, cellsInRect, connectedCells,
@@ -167,7 +168,7 @@ addEventListener("storage", (e) => {
   if (document.body.dataset.view === "home") {
     homeView.render();
     syncBackupNote();
-  }
+  } else if (document.body.dataset.view === "specimen") specimen.show();
 });
 
 function persistNow() {
@@ -3398,7 +3399,7 @@ function cutNodes() {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (document.body.dataset.view === "home") return;
+  if (document.body.dataset.view !== "editor") return;
   if (e.target.matches?.("input, select, textarea") || e.target.closest?.(".testbar")) return;
   const mod = e.metaKey || e.ctrlKey;
   const k = e.key.toLowerCase();
@@ -4844,6 +4845,15 @@ async function removeFont(id) {
 }
 $("deleteFont").addEventListener("click", () => removeFont(library.active));
 
+// Switches to a saved font; false when it can't be read.
+function openSaved(id) {
+  if (id === library.active) return true;
+  const data = loadFont(storage, id);
+  if (!data) { toast("No se pudo abrir esa tipografía."); return false; }
+  switchTo(id, normalizeFont(data));
+  return true;
+}
+
 // --- Home page and the way in and out of the editor ---
 const homeView = initHome({
   grid: $("homeGrid"),
@@ -4854,14 +4864,8 @@ const homeView = initHome({
     const data = loadFont(storage, id);
     try { return data ? normalizeFont(data) : null; } catch { return null; }
   },
-  onOpen: (id) => {
-    if (id !== library.active) {
-      const data = loadFont(storage, id);
-      if (!data) { toast("No se pudo abrir esa tipografía."); return; }
-      switchTo(id, normalizeFont(data));
-    }
-    goTo("editor");
-  },
+  onOpen: (id) => { if (openSaved(id)) goTo("editor"); },
+  onTry: (id) => { if (openSaved(id)) goTo("specimen"); },
   onDuplicate: (id) => {
     const data = id === library.active ? font : loadFont(storage, id);
     if (!data) { toast("No se pudo duplicar esa tipografía."); return; }
@@ -4883,7 +4887,12 @@ const homeView = initHome({
 
 function showView(view) {
   document.body.dataset.view = view;
-  if (view === "home") {
+  if (view !== "specimen") specimen.hide();
+  if (view === "specimen") {
+    persistNow();
+    specimen.show();
+    window.scrollTo(0, 0);
+  } else if (view === "home") {
     persistNow();
     homeView.render();
     syncBackupNote();
@@ -4894,19 +4903,31 @@ function showView(view) {
   }
 }
 
-// The view lives in the address (#editor) so reloading and the browser's back
-// button keep their place.
+// The view lives in the address (#editor, #pruebas) so reloading and the
+// browser's back button keep their place.
+const VIEW_HASH = { editor: "#editor", specimen: "#pruebas" };
+const viewFromHash = () => Object.keys(VIEW_HASH).find((v) => VIEW_HASH[v] === location.hash) ?? "home";
+
 function goTo(view) {
-  const url = view === "editor" ? "#editor" : location.pathname + location.search;
+  const url = VIEW_HASH[view] ?? location.pathname + location.search;
   if (document.body.dataset.view !== view) history.pushState({ view }, "", url);
   showView(view);
 }
-addEventListener("popstate", () => showView(location.hash === "#editor" ? "editor" : "home"));
+addEventListener("popstate", () => showView(viewFromHash()));
+for (const id of ["specimenBtn", "specimenMobile"]) $(id).addEventListener("click", () => goTo("specimen"));
+$("specHome").addEventListener("click", () => goTo("home"));
+$("specBack").addEventListener("click", () => goTo("editor"));
 $("homeBtn").addEventListener("click", () => goTo("home"));
 $("homeOpen").addEventListener("click", () => $("projectFile").click());
 $("homeHelp").addEventListener("click", () => $("helpDialog").showModal());
 
 initExport({ getFont: () => font, getGlyph: glyph, toast });
+const specimen = initSpecimen({
+  getFont: () => font,
+  getLibrary: () => library,
+  openFont: openSaved,
+  toast,
+});
 initGuide({ getFont: () => font, isEmptyGlyph, selectGlyph });
 
 buildMetricInputs();
@@ -4914,6 +4935,6 @@ buildRowInputs();
 buildToolbar();
 setTool(isFreeGrid() ? "pen" : "draw");
 refreshAll();
-showView(location.hash === "#editor" ? "editor" : "home");
+showView(viewFromHash());
 // The reference letter is drawn again once its variable font has loaded.
 document.fonts?.load('400 100px "Roboto Flex"').then(() => render(null)).catch(() => {});

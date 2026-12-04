@@ -6,11 +6,11 @@
   <title>Experimental Letters</title>
   <!-- Black icon on light systems, acid icon on dark ones. Swapped by script:
        not every browser honors `media` on icons (Safari ignores it). -->
-  <link rel="icon" type="image/png" href="favicon-light.png?v=131" id="favicon">
+  <link rel="icon" type="image/png" href="favicon-light.png?v=132" id="favicon">
   <script>
     (() => {
       const dark = matchMedia("(prefers-color-scheme: dark)");
-      const set = () => { document.getElementById("favicon").href = dark.matches ? "favicon.png?v=131" : "favicon-light.png?v=131"; };
+      const set = () => { document.getElementById("favicon").href = dark.matches ? "favicon.png?v=132" : "favicon-light.png?v=132"; };
       set();
       dark.addEventListener("change", set);
     })();
@@ -18,10 +18,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&family=Familjen+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
-  <link rel="stylesheet" href="style.css?v=131">
+  <link rel="stylesheet" href="style.css?v=132">
 </head>
 <body data-mtab="draw">
-  <script>document.body.dataset.view = location.hash === "#editor" ? "editor" : "home";</script>
+  <script>document.body.dataset.view = { "#editor": "editor", "#pruebas": "specimen" }[location.hash] ?? "home";</script>
   <header class="topbar">
     <button id="homeBtn" type="button" class="icon-btn" title="Volver al inicio (tus tipografías)" aria-label="Volver al inicio"><img src="img/home.svg" width="18" height="18" alt=""></button>
     <div class="doc-title">
@@ -34,6 +34,7 @@
       <button id="undo" type="button" class="icon-btn" title="Deshacer (Cmd/Ctrl + Z)" aria-label="Deshacer"><img src="img/undo.svg" width="18" height="18" alt=""></button>
       <button id="redo" type="button" class="icon-btn" title="Rehacer (Cmd/Ctrl + Shift + Z)" aria-label="Rehacer"><img src="img/redo.svg" width="18" height="18" alt=""></button>
       <button id="toggleProps" type="button" class="icon-btn" title="Ocultar las propiedades (Tab oculta los dos paneles)" aria-label="Ocultar las propiedades" aria-expanded="true"><img src="img/sidebar-right.svg" width="18" height="18" alt=""></button>
+      <button id="specimenBtn" type="button" title="Prueba la fuente como quedará instalada: tamaños, pesos, párrafos y todos los glifos">Pruebas</button>
       <button id="saveFont" type="button" title="Guarda la tipografía en este navegador (además se guarda sola)">Guardar</button>
       <button id="exportOtf" type="button" class="primary" aria-label="Exportar fuente" title="Descarga la fuente instalable (.otf)"><img src="img/export.svg" width="18" height="18" alt=""> <span class="btn-label">Exportar fuente</span></button>
       <button id="helpBtn" type="button" class="icon-btn" title="Ayuda y atajos" aria-label="Ayuda y atajos"><img src="img/help.svg" width="18" height="18" alt=""></button>
@@ -42,7 +43,7 @@
 
   <main class="home" id="home" aria-label="Inicio">
     <div class="home-head">
-      <h1 class="brand"><img class="wordmark" src="img/wordmark.svg?v=131" width="461" height="33" alt="Experimental Letters"></h1>
+      <h1 class="brand"><img class="wordmark" src="img/wordmark.svg?v=132" width="461" height="33" alt="Experimental Letters"></h1>
       <div class="home-actions">
         <button id="newFont" type="button" class="primary" title="Empieza una tipografía nueva; las demás quedan guardadas">+ Nueva tipografía</button>
         <button id="homeOpen" type="button" title="Abre un proyecto .json como una tipografía nueva de tu biblioteca">Abrir archivo .json</button>
@@ -59,6 +60,66 @@
     <p class="info" id="homeEmpty" hidden>Todavía no tienes tipografías. Crea una con «+ Nueva tipografía».</p>
     <p class="info home-note">Tus tipografías se guardan solo en este navegador. Descarga un respaldo cada cierto tiempo.</p>
     <p class="info">¿No ves las letras que dibujaste antes del cambio de dirección? <a href="https://danielasalamanca.github.io/recuperar-letras/" target="_blank" rel="noopener">Recupéralas aquí</a>.</p>
+  </main>
+
+  <main class="specimen" id="specimen" aria-label="Pruebas">
+    <aside class="spec-side">
+      <div class="spec-nav">
+        <button id="specHome" type="button" class="icon-btn" title="Volver al inicio (tus tipografías)" aria-label="Volver al inicio"><img src="img/home.svg" width="18" height="18" alt=""></button>
+        <button id="specBack" type="button">← Editar</button>
+      </div>
+      <h1 class="spec-title">Pruebas</h1>
+      <label class="spec-field"><span class="label">Tipografía</span><select id="specFont"></select></label>
+
+      <div class="spec-block">
+        <label class="spec-range"><span>Tamaño</span><input type="range" id="specSize" min="10" max="320" step="1"><output id="specSizeOut"></output></label>
+        <label class="spec-range"><span>Peso</span><input type="range" id="specWeight" step="1"><output id="specWeightOut"></output></label>
+        <label class="spec-range"><span>Tracking</span><input type="range" id="specTracking" min="-100" max="300" step="5"><output id="specTrackingOut"></output></label>
+        <label class="spec-range"><span>Interlínea</span><input type="range" id="specLeading" min="0.7" max="2" step="0.05"><output id="specLeadingOut"></output></label>
+        <div class="spec-chips">
+          <button id="specAnimate" type="button" class="ghost small" aria-pressed="false" title="Recorre todos los pesos">Animar peso</button>
+          <button id="specCenter" type="button" class="ghost small" aria-pressed="false">Centrar</button>
+          <button id="specCaps" type="button" class="ghost small" aria-pressed="false">Mayúsculas</button>
+          <button id="specKern" type="button" class="ghost small" aria-pressed="true">Kerning</button>
+        </div>
+      </div>
+
+      <div class="spec-block">
+        <span class="label">Texto</span>
+        <div class="spec-chips" id="specModes" role="group" aria-label="Texto de muestra">
+          <button type="button" class="ghost small" data-mode="title">Título</button>
+          <button type="button" class="ghost small" data-mode="pangram">Pangrama</button>
+          <button type="button" class="ghost small" data-mode="paragraph">Párrafo</button>
+          <button type="button" class="ghost small" data-mode="waterfall">Cascada</button>
+          <button type="button" class="ghost small" data-mode="glyphs">Glifos</button>
+        </div>
+        <p class="hint">Haz clic en el texto para escribir lo que quieras.</p>
+      </div>
+
+      <div class="spec-block" id="specAltBlock" hidden>
+        <span class="label">Alternativas</span>
+        <div class="spec-chips" id="specAlts" role="group" aria-label="Alternativas"></div>
+      </div>
+
+      <div class="spec-block">
+        <span class="label">Color</span>
+        <div class="spec-colors">
+          <label><input type="color" id="specInk"> Tinta</label>
+          <label><input type="color" id="specPaper"> Papel</label>
+          <button id="specSwap" type="button" class="ghost small">Invertir</button>
+        </div>
+      </div>
+
+      <div class="spec-block">
+        <button id="specDownload" type="button" class="primary wide">Descargar .ttf variable</button>
+        <p class="hint">Para más pruebas, arrastra ese archivo a <a href="https://fontgauntlet.com/" target="_blank" rel="noopener">Font Gauntlet</a>, de Dinamo.</p>
+      </div>
+    </aside>
+
+    <section class="spec-stage" id="specStage" aria-label="Muestra">
+      <p class="spec-status" id="specStatus" role="status"></p>
+      <div id="specSample"></div>
+    </section>
   </main>
 
   <div class="app">
@@ -532,6 +593,7 @@
         <button id="kernPlus" type="button" class="square" title="Separar (→ · Shift: ×5)">+</button>
         <button id="kernClear" type="button" class="small">Quitar</button>
       </div>
+      <button id="specimenMobile" type="button" class="ghost">Página de pruebas</button>
       <button id="toggleTest" type="button" class="icon-btn" title="Ocultar la prueba de texto (T)" aria-label="Ocultar la prueba de texto" aria-expanded="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path class="chev" d="M7 10l5 5 5-5"/></svg></button>
     </div>
     <div id="testView" class="test-view" tabindex="0" title="Clic entre dos letras para elegir un par de kerning · doble clic en una letra para editarla">
@@ -695,34 +757,35 @@
   <script type="importmap">
     {
       "imports": {
-        "./js/autokern.js": "./js/autokern.js?v=131",
-        "./js/charset.js": "./js/charset.js?v=131",
-        "./js/geometry.js": "./js/geometry.js?v=131",
-        "./js/model.js": "./js/model.js?v=131",
-        "./js/render.js": "./js/render.js?v=131",
-        "./js/tools.js": "./js/tools.js?v=131",
-        "./js/library.js": "./js/library.js?v=131",
-        "./js/history.js": "./js/history.js?v=131",
-        "./js/pieces.js": "./js/pieces.js?v=131",
-        "./js/serifs.js": "./js/serifs.js?v=131",
-        "./js/nodes.js": "./js/nodes.js?v=131",
-        "./js/shapes.js": "./js/shapes.js?v=131",
-        "./js/vendor/clipper.js": "./js/vendor/clipper.js?v=131",
-        "./js/outline.js": "./js/outline.js?v=131",
-        "./js/otf.js": "./js/otf.js?v=131",
-        "./js/masters.js": "./js/masters.js?v=131",
-        "./js/variable.js": "./js/variable.js?v=131",
-        "./js/woff.js": "./js/woff.js?v=131",
-        "./js/preflight.js": "./js/preflight.js?v=131",
-        "./js/export.js": "./js/export.js?v=131",
-        "./js/testbar.js": "./js/testbar.js?v=131",
-        "./js/guide.js": "./js/guide.js?v=131",
-        "./js/home.js": "./js/home.js?v=131",
-        "./js/vendor/opentype.min.js": "./js/vendor/opentype.min.js?v=131"
+        "./js/autokern.js": "./js/autokern.js?v=132",
+        "./js/charset.js": "./js/charset.js?v=132",
+        "./js/geometry.js": "./js/geometry.js?v=132",
+        "./js/model.js": "./js/model.js?v=132",
+        "./js/render.js": "./js/render.js?v=132",
+        "./js/tools.js": "./js/tools.js?v=132",
+        "./js/library.js": "./js/library.js?v=132",
+        "./js/history.js": "./js/history.js?v=132",
+        "./js/pieces.js": "./js/pieces.js?v=132",
+        "./js/serifs.js": "./js/serifs.js?v=132",
+        "./js/nodes.js": "./js/nodes.js?v=132",
+        "./js/shapes.js": "./js/shapes.js?v=132",
+        "./js/vendor/clipper.js": "./js/vendor/clipper.js?v=132",
+        "./js/outline.js": "./js/outline.js?v=132",
+        "./js/otf.js": "./js/otf.js?v=132",
+        "./js/masters.js": "./js/masters.js?v=132",
+        "./js/variable.js": "./js/variable.js?v=132",
+        "./js/woff.js": "./js/woff.js?v=132",
+        "./js/preflight.js": "./js/preflight.js?v=132",
+        "./js/export.js": "./js/export.js?v=132",
+        "./js/testbar.js": "./js/testbar.js?v=132",
+        "./js/guide.js": "./js/guide.js?v=132",
+        "./js/home.js": "./js/home.js?v=132",
+        "./js/specimen.js": "./js/specimen.js?v=132",
+        "./js/vendor/opentype.min.js": "./js/vendor/opentype.min.js?v=132"
       }
     }
   </script>
-  <script type="module" src="js/main.js?v=131"></script>
+  <script type="module" src="js/main.js?v=132"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "1275bbe888994a72a7b5b614a06eb560"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
