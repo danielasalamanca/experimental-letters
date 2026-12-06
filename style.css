@@ -377,6 +377,9 @@ body.master-bold .board-card { box-shadow: 0 0 0 2px var(--fg); }
 #board { width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; }
 #board text { font-family: var(--mono); }
 #board .metric-label.draggable { cursor: ns-resize; }
+#board .user-guide-label { cursor: grab; }
+#board.guide-out { cursor: no-drop; }
+#board.guide-out .user-guide-label { opacity: .35; }
 #board .sb-label { cursor: ew-resize; }
 #board[data-tool="select"], #board[data-tool="nodes"] { cursor: default; }
 #board[data-tool="corner"] { cursor: pointer; }

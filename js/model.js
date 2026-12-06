@@ -368,8 +368,12 @@ export function createFont() {
       // The reference letter is variable: weight, width and size (%).
       placeholderWeight: 400, placeholderWidth: 100, placeholderSize: 100,
       gridOpacity: 1,
+      userGuides: true,
       test: { text: "hamburgefonstiv", size: 72, inverted: false },
     },
+    // Guides the designer drops on the board: { axis: "h" | "v", at } with
+    // `at` in font units (y for "h", x for "v"). Editor only, never exported.
+    guides: [],
     kerning: {},
     // Kerning groups by side ({ left: { V: "V", W: "V" }, right: {…} }) and
     // the values between them ({ A: { V: -60 } }). See kernGroup.
@@ -447,6 +451,7 @@ export function normalizeFont(data) {
     metrics: { ...base.metrics, ...data.metrics },
     join: { ...base.join, ...data.join },
     view: { ...base.view, ...data.view, test: { ...base.view.test, ...data.view?.test } },
+    guides: normalizeGuides(data.guides),
     kerning: { ...data.kerning },
     groups: { left: { ...data.groups?.left }, right: { ...data.groups?.right } },
     groupKerning: Object.fromEntries(Object.entries(data.groupKerning ?? {}).map(([a, row]) => [a, { ...row }])),
@@ -738,6 +743,13 @@ export const sameMetrics = (a, b) =>
 
 // Sets one metric (in rows), clamped so the order
 // descender < 0 < xHeight <= capHeight <= ascender always holds.
+export function normalizeGuides(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((g) => g && (g.axis === "h" || g.axis === "v") && Number.isFinite(g.at))
+    .map((g) => ({ axis: g.axis, at: g.at }));
+}
+
 export function setMetric(metrics, name, rows) {
   const m = { ...metrics };
   const v = Math.round(rows);

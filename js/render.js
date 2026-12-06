@@ -14,6 +14,7 @@ export const BACKGROUND_COLOR = "#2f80ed";
 
 const FONT_FAMILY = '"Courier Prime", ui-monospace, Menlo, monospace';
 const LINE_COLOR = "#8a8780";
+const GUIDE_COLOR = "#00a6d6";
 const ACID = "#e4ff4f";
 
 export function el(name, attrs = {}) {
@@ -216,6 +217,30 @@ export function drawGlyph(svg, font, glyph, opts = {}) {
         g.appendChild(handle);
       }
     }
+    svg.appendChild(g);
+  }
+
+  if (opts.userGuides?.length) {
+    const g = el("g");
+    opts.userGuides.forEach((guide, i) => {
+      const h = guide.axis === "h";
+      g.appendChild(el("line", {
+        x1: h ? x0 : guide.at, x2: h ? contentRight : guide.at,
+        y1: h ? -guide.at : top, y2: h ? -guide.at : gridBottom,
+        stroke: GUIDE_COLOR, "stroke-width": 1, "vector-effect": "non-scaling-stroke",
+      }));
+      if (!labels) return;
+      // The pill is the handle: drag to move, drag off the board to delete.
+      const handle = el("g", { class: "user-guide-label", "data-guide": i });
+      const text = String(Math.round(guide.at * 100) / 100);
+      const w = cu * (0.8 + text.length * 0.27), ph = cu * 0.7;
+      const px = h ? x0 + cu * 0.15 : guide.at - w / 2, py = h ? -guide.at - ph / 2 : top + cu * 0.1;
+      handle.appendChild(el("rect", { x: px, y: py, width: w, height: ph, rx: ph / 2, fill: GUIDE_COLOR }));
+      const t = label(px + w / 2, py + ph / 2, text, cu);
+      t.setAttribute("text-anchor", "middle");
+      handle.appendChild(t);
+      g.appendChild(handle);
+    });
     svg.appendChild(g);
   }
 

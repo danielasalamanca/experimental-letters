@@ -313,6 +313,7 @@ function render(scope = "glyph") {
     metrics: font.view.metrics,
     labels: true,
     components: true,
+    userGuides: font.view.userGuides ? font.guides : null,
     bounds: frozenBounds,
     // On the bold master the Regular shows behind, as a reference.
     background: master === "bold" ? font.glyphs[font.active] : bgChar && bgChar !== font.active ? font.glyphs[bgChar] : null,
@@ -946,6 +947,7 @@ function drawComponentBox(layer) {
   layer.appendChild(t);
 }
 
+let lastGuidePress = { index: -1, time: 0 };
 board.addEventListener("pointerdown", (evt) => {
   hideHints();
   if (evt.button === 1 || (evt.button === 0 && (spaceDown || handMode))) {
@@ -964,6 +966,24 @@ board.addEventListener("pointerdown", (evt) => {
   if (refMove && glyph().ref) {
     const r = glyph().ref;
     action = { type: "refMove", start: toCells(evt), x: r.x, y: r.y, moved: false };
+    return;
+  }
+  const guide = evt.target.closest?.(".user-guide-label");
+  if (guide) {
+    const index = +guide.dataset.guide, now = Date.now();
+    // Two presses in a row on the same guide's pill (a double click): delete it.
+    // (The board is redrawn between the clicks, so a dblclick event can't be trusted.)
+    if (lastGuidePress.index === index && now - lastGuidePress.time < 450) {
+      lastGuidePress = { index: -1, time: 0 };
+      checkpoint();
+      font.guides.splice(index, 1);
+      syncControls();
+      render(null);
+      return;
+    }
+    lastGuidePress = { index, time: now };
+    checkpoint();
+    action = { type: "guide", index };
     return;
   }
   const metric = evt.target.closest?.(".metric-label.draggable");
@@ -1091,6 +1111,20 @@ window.addEventListener("pointermove", (evt) => {
       }
       r.x = action.x + p.x - action.start.x;
       r.y = action.y + p.y - action.start.y;
+      render(null);
+      break;
+    }
+    case "guide": {
+      const guide = font.guides[action.index];
+      if (!guide) break;
+      const p = toUnits(evt);
+      const pad = font.cell * 2;
+      // Dropped well outside the drawing area: the guide is deleted.
+      action.out = p.x < bounds.left - pad || p.x > bounds.right + pad || p.y < bounds.lo * font.cell - pad || p.y > bounds.hi * font.cell + pad;
+      const step = evt.altKey ? 1 : font.cell / 10;
+      const v = guide.axis === "h" ? p.y : p.x;
+      guide.at = Math.round(v / step) * step;
+      board.classList.toggle("guide-out", action.out);
       render(null);
       break;
     }
@@ -1244,6 +1278,13 @@ window.addEventListener("pointerup", () => {
   }
   if (done.type === "node" || done.type === "scale") { render(); syncPieceList(); return; }
   if (["nodes", "handle", "segBend", "nodeMarquee", "shapeDraw", "outScale", "outRotate"].includes(done.type)) { endNodeAction(done); return; }
+  if (done.type === "guide") {
+    board.classList.remove("guide-out");
+    if (done.out) font.guides.splice(done.index, 1);
+    syncControls();
+    render(null);
+    return;
+  }
   render(done.type === "metric" ? "font" : "glyph");
 });
 
@@ -4011,6 +4052,9 @@ function syncControls() {
   $("ink").value = font.view.ink;
   $("paper").value = font.view.paper;
   $("showMetrics").checked = font.view.metrics;
+  $("showUserGuides").checked = font.view.userGuides;
+  $("guidesClear").disabled = !font.guides.length;
+  $("guideCount").textContent = font.guides.length ? `${font.guides.length} en la fuente` : "";
   $("overshoot").value = font.overshoot;
   syncMetricInputs();
   syncToolbar();
@@ -4187,6 +4231,16 @@ $("phReset").addEventListener("click", () => {
   syncControls();
   render(null);
 });
+bind("showUserGuides", "change", (t) => { font.view.userGuides = t.checked; }, null);
+bind("guideAddH", "click", () => {
+  font.view.userGuides = true;
+  font.guides.push({ axis: "h", at: Math.round(font.metrics.capHeight / 2) * font.cell });
+}, null);
+bind("guideAddV", "click", () => {
+  font.view.userGuides = true;
+  font.guides.push({ axis: "v", at: Math.round(glyph().cols * font.cell / 2) });
+}, null);
+bind("guidesClear", "click", () => { font.guides = []; }, null);
 bind("guides", "change", (t) => { font.view.guides = t.checked; }, null);
 bind("gridOpacity", "input", (t) => { font.view.gridOpacity = t.value / 100; }, null);
 bind("curve", "input", (t) => { font[shapeKey(font, glyph())] = t.value / 100; }, "font");

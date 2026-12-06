@@ -290,3 +290,9 @@ test("new blank fonts use the free grid; the default font keeps squares; older o
   assert.equal(normalizeFont(saved).grid, "circles");
   assert.equal(migrateV1({ filled: [] }).grid, "circles");
 });
+
+test("guides are kept, and invalid ones dropped", () => {
+  const font = normalizeFont({ ...createFont(), guides: [{ axis: "h", at: 250 }, { axis: "x", at: 1 }, { axis: "v", at: "a" }, null, { axis: "v", at: -30 }] });
+  assert.deepEqual(font.guides, [{ axis: "h", at: 250 }, { axis: "v", at: -30 }]);
+  assert.deepEqual(normalizeFont(createFont()).guides, []);
+});
