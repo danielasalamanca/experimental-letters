@@ -75,3 +75,15 @@ test("the tall-ink warning lists letters, not the case marks that make them tall
   assert.doesNotMatch(outside.detail, /case/);
   assert.match(outside.title, /^1 letra pasa/);
 });
+
+test("inkBox gives the box around the ink, curves included", async () => {
+  const { inkBox } = await import("../js/shapes.js");
+  const square = [{ type: "M", x: 1, y: 2 }, { type: "L", x: 4, y: 2 }, { type: "L", x: 4, y: 6 }, { type: "L", x: 1, y: 6 }, { type: "Z" }];
+  assert.deepEqual(inkBox([square]), { x0: 1, y0: 2, x1: 4, y1: 6 });
+  assert.equal(inkBox([]), null);
+  // A curve that bulges past its end points: the box follows the curve, not the handles.
+  const arc = [{ type: "M", x: 0, y: 0 }, { type: "C", x1: 0, y1: 4, x2: 4, y2: 4, x: 4, y: 0 }, { type: "Z" }];
+  const box = inkBox([arc]);
+  assert.equal(box.y1, 3);
+  assert.equal(box.x1, 4);
+});

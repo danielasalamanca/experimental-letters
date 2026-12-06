@@ -57,14 +57,23 @@ export const componentContours = (font, glyph, index) =>
 
 // The lowest and highest point [lo, hi] of some contours, counting how far
 // their curves really go (not their handles), or null if there is no ink.
-export function verticalExtent(contours) {
+export const verticalExtent = (contours) => axisExtent(contours, "y");
+
+// The box { x0, y0, x1, y1 } around some contours, or null if there is no ink.
+export function inkBox(contours) {
+  const xs = axisExtent(contours, "x"), ys = axisExtent(contours, "y");
+  return xs && ys ? { x0: xs[0], y0: ys[0], x1: xs[1], y1: ys[1] } : null;
+}
+
+function axisExtent(contours, axis) {
+  const k1 = axis + "1", k2 = axis + "2";
   let lo = Infinity, hi = -Infinity, from = 0;
-  const add = (y) => { lo = Math.min(lo, y); hi = Math.max(hi, y); };
+  const add = (v) => { lo = Math.min(lo, v); hi = Math.max(hi, v); };
   for (const contour of contours) {
     for (const c of contour) {
       if (c.type === "Z") continue;
       if (c.type === "C") {
-        const y0 = from, { y1, y2, y } = c;
+        const y0 = from, y1 = c[k1], y2 = c[k2], y = c[axis];
         // Where the curve turns: the roots of its derivative.
         const a = -y0 + 3 * y1 - 3 * y2 + y, b = 2 * (y0 - 2 * y1 + y2), k = y1 - y0;
         const d = Math.sqrt(Math.max(0, b * b - 4 * a * k));
@@ -75,8 +84,8 @@ export function verticalExtent(contours) {
           add(u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y);
         }
       }
-      add(c.y);
-      from = c.y;
+      add(c[axis]);
+      from = c[axis];
     }
   }
   return lo <= hi ? [lo, hi] : null;

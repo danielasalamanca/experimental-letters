@@ -373,7 +373,7 @@ export function createFont() {
       test: { text: "hamburgefonstiv", size: 72, inverted: false },
     },
     // Guides the designer drops on the board: { axis: "h" | "v", at } with
-    // `at` in font units (y for "h", x for "v") and a `color` from GUIDE_COLORS. Editor only, never exported.
+    // `at` in font units (y for "h", x for "v") a `color` from GUIDE_COLORS and an optional `name`. Editor only, never exported.
     guides: [],
     kerning: {},
     // Kerning groups by side ({ left: { V: "V", W: "V" }, right: {…} }) and
@@ -751,7 +751,7 @@ export function normalizeGuides(list) {
   if (!Array.isArray(list)) return [];
   return list
     .filter((g) => g && (g.axis === "h" || g.axis === "v") && Number.isFinite(g.at))
-    .map((g) => ({ axis: g.axis, at: g.at, color: GUIDE_COLORS.includes(g.color) ? g.color : GUIDE_COLORS[0] }));
+    .map((g) => ({ axis: g.axis, at: g.at, color: GUIDE_COLORS.includes(g.color) ? g.color : GUIDE_COLORS[0], name: typeof g.name === "string" ? g.name.trim().slice(0, 24) : "" }));
 }
 
 export function setMetric(metrics, name, rows) {

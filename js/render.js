@@ -232,7 +232,8 @@ export function drawGlyph(svg, font, glyph, opts = {}) {
       if (!labels) return;
       // The pill is the handle: drag to move, drag off the board to delete.
       const handle = el("g", { class: "user-guide-label", "data-guide": i });
-      const text = String(Math.round(guide.at * 100) / 100);
+      const value = String(Math.round(guide.at * 100) / 100);
+      const text = guide.name ? `${guide.name} · ${value}` : value;
       const w = cu * (0.8 + text.length * 0.27), ph = cu * 0.7;
       const px = h ? x0 + cu * 0.15 : guide.at - w / 2, py = h ? -guide.at - ph / 2 : top + cu * 0.1;
       handle.appendChild(el("rect", { x: px, y: py, width: w, height: ph, rx: ph / 2, fill: color }));

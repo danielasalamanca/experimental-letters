@@ -30,7 +30,7 @@ import {
   commandsToOutline, outlineToCommands, cloneOutline, splitSegment, toggleSmooth, deleteNodes,
   nearestSegment, snapToGrid, isSmooth, straightenCurves, outlineMaxX, outlineExtent,
 } from "./nodes.js";
-import { ownContours, glyphRawContours, componentContours } from "./shapes.js";
+import { ownContours, glyphRawContours, componentContours, glyphFinalContours, inkBox } from "./shapes.js";
 import {
   refreshBold, makeBold, copyRegular, masterPair, pureComposite, boldGlyph, normalizeAxis, instances, weightName,
   mastersReport, WEIGHTS,
@@ -301,6 +301,125 @@ function fitFreeWidth() {
   if (g.cols !== cols) { g.cols = cols; syncGlyphPanel(); }
 }
 
+// --- Medidas: X, Y, ancho and alto, as in Glyphs ---
+// What the fields edit: the chosen piece (Piezas, Polígono), or else the
+// chosen shapes (or the whole drawing) of a node outline. Boxes in cells.
+let sizeRef = { rx: 0, ry: 0 }; // reference point inside the box: 0, .5 or 1
+function sizeTarget() {
+  const g = glyph();
+  if ((tool === "piece" || tool === "poly") && selectedPiece !== null && g.pieces[selectedPiece]) {
+    const n = normalizePiece(g.pieces[selectedPiece]);
+    return { kind: "piece", name: "pieza", box: { x0: n.x0, y0: n.y0, x1: n.x1, y1: n.y1 } };
+  }
+  if (g.readOnly || !(g.outline || isFreeGrid(g))) return null;
+  // Nodos: only the chosen nodes (their box), as in Glyphs.
+  if (tool === "nodes" && nodeSel.size) {
+    const outline = editableOutline();
+    const pts = [...nodeSel].map((k) => nodeAtKey(outline, k)).filter(Boolean);
+    if (pts.length) {
+      const xs = pts.map((n) => n.x), ys = pts.map((n) => n.y);
+      return { kind: "nodes", name: "selección", box: { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) } };
+    }
+  }
+  const { from } = outlineScaleBox();
+  return from && Number.isFinite(from.x0) ? { kind: "outline", name: nodeSel.size ? "selección" : "dibujo", box: from } : null;
+}
+
+const round1 = (v) => Math.round(v * 10) / 10;
+
+function updateSizeInfo() {
+  const cu = font.cell, t = sizeTarget();
+  $("sizeBox").hidden = !t;
+  if (t) {
+    $("sizeInfo").textContent = "";
+    $("sizeTitle").textContent = `Medidas ${t.name === "dibujo" ? "del dibujo" : `de la ${t.name}`} (u)`;
+    const { x0, y0, x1, y1 } = t.box;
+    const values = {
+      sizeX: x0 + (x1 - x0) * sizeRef.rx, sizeY: y0 + (y1 - y0) * sizeRef.ry,
+      sizeW: x1 - x0, sizeH: y1 - y0,
+    };
+    for (const [id, v] of Object.entries(values)) if (document.activeElement !== $(id)) $(id).value = round1(v * cu);
+    document.querySelectorAll("#sizeRef button").forEach((b) => b.classList.toggle("on", +b.dataset.rx === sizeRef.rx && +b.dataset.ry === sizeRef.ry));
+    return;
+  }
+  const box = inkBox(glyphFinalContours(font, glyph()));
+  $("sizeInfo").textContent = box ? `ancho × alto: dibujo ${round1((box.x1 - box.x0) * cu)} × ${round1((box.y1 - box.y0) * cu)} u` : "";
+}
+
+// Applies one edited field: X/Y move the reference point there, ancho/alto
+// stretch the box around it (with the lock, both change together).
+function applySizeEdit(id, units) {
+  const t = sizeTarget();
+  if (!t || !Number.isFinite(units)) return;
+  const v = units / font.cell;
+  const { x0, y0, x1, y1 } = t.box, w = x1 - x0, h = y1 - y0;
+  const px = x0 + w * sizeRef.rx, py = y0 + h * sizeRef.ry;
+  let dx = 0, dy = 0, fx = 1, fy = 1;
+  if (id === "sizeX") dx = v - px;
+  else if (id === "sizeY") dy = v - py;
+  else if (id === "sizeW") { if (v < 0.05 || !w) return; fx = v / w; if ($("sizeLock").checked) fy = fx; }
+  else { if (v < 0.05 || !h) return; fy = v / h; if ($("sizeLock").checked) fx = fy; }
+  if (!dx && !dy && fx === 1 && fy === 1) return;
+  checkpoint();
+  if (t.kind === "piece") {
+    const g = glyph(), from = normalizePiece(g.pieces[selectedPiece]);
+    const to = {
+      x0: px + (x0 - px) * fx + dx, x1: px + (x1 - px) * fx + dx,
+      y0: py + (y0 - py) * fy + dy, y1: py + (y1 - py) * fy + dy,
+    };
+    const q = normalizePiece(resizePiece(from, from, to));
+    const partners = mirrorPartners(selectedPiece);
+    g.pieces[selectedPiece] = q;
+    for (const p of partners) g.pieces[p.index] = normalizePiece(mirrorPiece(q, p.mirror));
+    render();
+    return;
+  }
+  ensureOutline();
+  if (t.kind === "nodes") {
+    // Only the chosen nodes move or stretch; their handles stretch with them.
+    const g = glyph();
+    const outline = cloneOutline(g.outline), corners = { ...g.corners }, moved = [];
+    for (const k of nodeSel) {
+      const [ci, ni] = k.split(":").map(Number);
+      const n = outline[ci]?.nodes[ni];
+      if (!n) continue;
+      moved.push([cornerKey(n.x, n.y), n]);
+      [n.x, n.y] = [px + (n.x - px) * fx + dx, py + (n.y - py) * fy + dy];
+      if (n.in) n.in = [n.in[0] * fx, n.in[1] * fy];
+      if (n.out) n.out = [n.out[0] * fx, n.out[1] * fy];
+    }
+    // Rounded corners travel with their node.
+    const carried = moved.filter(([old]) => corners[old] !== undefined).map(([old, n]) => [n, corners[old]]);
+    for (const [old] of moved) delete corners[old];
+    for (const [n, v] of carried) corners[cornerKey(n.x, n.y)] = v;
+    g.outline = outline;
+    g.corners = corners;
+    const right = Math.max(...outline.flatMap((c) => c.nodes.map((n) => n.x)));
+    if (right > g.cols) { g.cols = Math.min(24, Math.ceil(right)); syncControls(); }
+    render();
+    return;
+  }
+  const { targets } = outlineScaleBox();
+  applyOutlineMap({ orig: cloneOutline(glyph().outline), targets, origCorners: { ...glyph().corners } }, {
+    point: ([x, y]) => [px + (x - px) * fx + dx, py + (y - py) * fy + dy],
+    vector: ([x, y]) => [x * fx, y * fy],
+  }, fx * fy < 0);
+}
+
+for (const id of ["sizeX", "sizeY", "sizeW", "sizeH"]) {
+  $(id).addEventListener("change", (e) => {
+    if (e.target.value === "") { render(null); return; }
+    applySizeEdit(id, +e.target.value);
+    render(null);
+  });
+}
+$("sizeRef").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  sizeRef = { rx: +b.dataset.rx, ry: +b.dataset.ry };
+  updateSizeInfo();
+});
+
 function render(scope = "glyph") {
   fitFreeWidth();
   syncSpacing(font);
@@ -328,6 +447,7 @@ function render(scope = "glyph") {
   if (!spaceDown) decorate();
   $("zoomLevel").textContent = Math.round((fitBox.w / (zoomBox ?? fitBox).w) * 100) + "%";
   updateInfo();
+  updateSizeInfo();
   paintRanges();
   if (scope === "font") renderCharmap();
   else if (scope === "glyph") dependents(font, font.active).forEach(updateThumb);
@@ -4060,6 +4180,7 @@ function syncControls() {
   $("paper").value = font.view.paper;
   $("showMetrics").checked = font.view.metrics;
   $("showUserGuides").checked = font.view.userGuides;
+  syncGuideList();
   $("guideColors").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.color === font.view.guideColor));
   $("guidesClear").disabled = !font.guides.length;
   $("guideCount").textContent = font.guides.length ? `${font.guides.length} en la fuente` : "";
@@ -4254,6 +4375,50 @@ $("guideColors").addEventListener("click", (e) => {
   font.view.guideColor = b.dataset.color;
   syncControls();
 });
+// One row per guide: color (click: next), name, position and delete.
+// Not rebuilt while one of its fields has the focus, so typing isn't cut off.
+function syncGuideList() {
+  const list = $("guideList");
+  if (list.contains(document.activeElement)) return;
+  list.replaceChildren();
+  font.guides.forEach((guide, i) => {
+    const row = document.createElement("div");
+    row.className = "guide-row";
+    const dot = document.createElement("button");
+    dot.type = "button"; dot.className = "guide-dot"; dot.style.background = guide.color;
+    dot.title = "Cambiar el color";
+    dot.addEventListener("click", () => {
+      checkpoint();
+      guide.color = GUIDE_COLORS[(GUIDE_COLORS.indexOf(guide.color) + 1) % GUIDE_COLORS.length];
+      syncControls(); render(null);
+    });
+    const name = document.createElement("input");
+    name.type = "text"; name.maxLength = 24; name.value = guide.name ?? "";
+    name.placeholder = guide.axis === "h" ? "Horizontal" : "Vertical";
+    name.addEventListener("input", () => {
+      checkpoint("guideName" + i);
+      guide.name = name.value.trim();
+      render(null);
+    });
+    const at = document.createElement("input");
+    at.type = "number"; at.step = 1; at.value = Math.round(guide.at * 100) / 100; at.title = "Posición en unidades";
+    at.addEventListener("change", () => {
+      if (!Number.isFinite(+at.value) || at.value === "") { at.value = guide.at; return; }
+      checkpoint();
+      guide.at = +at.value;
+      syncControls(); render(null);
+    });
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "guide-del"; del.textContent = "×"; del.title = "Borrar la guía";
+    del.addEventListener("click", () => {
+      checkpoint();
+      font.guides.splice(i, 1);
+      syncControls(); render(null);
+    });
+    row.append(dot, name, at, del);
+    list.appendChild(row);
+  });
+}
 bind("guidesClear", "click", () => { font.guides = []; }, null);
 bind("guides", "change", (t) => { font.view.guides = t.checked; }, null);
 bind("gridOpacity", "input", (t) => { font.view.gridOpacity = t.value / 100; }, null);
