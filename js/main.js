@@ -2,7 +2,7 @@
 
 import { key, parseKey, windingAt } from "./geometry.js";
 import {
-  METRICS, createGlyph, normalizeFont, createBlankFont, defaultGlyph, setMetric, sameMetrics,
+  METRICS, GUIDE_COLORS, createGlyph, normalizeFont, createBlankFont, defaultGlyph, setMetric, sameMetrics,
   GRIDS, glyphGrid, shapeKey, hasOwnShape, resolvedCorners, resolvedPieces, resolvedOutline, glyphShape,
   planFit, applyFit, ROW_ZONES, zoneRows, setZoneRows, metricColor, advanceWidth, resolvedCells, canUseComponent, dependents,
   kernGroup, setKernGroup, groupMembers, groupNames, capitalOf, centeredDx, componentEdited, alternates, allChars, addAlternate, removeAlternate, dingbats, addDingbat, removeDingbat,
@@ -1123,7 +1123,9 @@ window.addEventListener("pointermove", (evt) => {
       action.out = p.x < bounds.left - pad || p.x > bounds.right + pad || p.y < bounds.lo * font.cell - pad || p.y > bounds.hi * font.cell + pad;
       const step = evt.altKey ? 1 : font.cell / 10;
       const v = guide.axis === "h" ? p.y : p.x;
-      guide.at = Math.round(v / step) * step;
+      const at = Math.round(v / step) * step;
+      if (at !== guide.at) action.moved = true;
+      guide.at = at;
       board.classList.toggle("guide-out", action.out);
       render(null);
       break;
@@ -1281,6 +1283,11 @@ window.addEventListener("pointerup", () => {
   if (done.type === "guide") {
     board.classList.remove("guide-out");
     if (done.out) font.guides.splice(done.index, 1);
+    else if (!done.moved && font.guides[done.index]) {
+      // A plain click on the pill: next color.
+      const g = font.guides[done.index];
+      g.color = GUIDE_COLORS[(GUIDE_COLORS.indexOf(g.color) + 1) % GUIDE_COLORS.length];
+    }
     syncControls();
     render(null);
     return;
@@ -4053,6 +4060,7 @@ function syncControls() {
   $("paper").value = font.view.paper;
   $("showMetrics").checked = font.view.metrics;
   $("showUserGuides").checked = font.view.userGuides;
+  $("guideColors").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.color === font.view.guideColor));
   $("guidesClear").disabled = !font.guides.length;
   $("guideCount").textContent = font.guides.length ? `${font.guides.length} en la fuente` : "";
   $("overshoot").value = font.overshoot;
@@ -4234,12 +4242,18 @@ $("phReset").addEventListener("click", () => {
 bind("showUserGuides", "change", (t) => { font.view.userGuides = t.checked; }, null);
 bind("guideAddH", "click", () => {
   font.view.userGuides = true;
-  font.guides.push({ axis: "h", at: Math.round(font.metrics.capHeight / 2) * font.cell });
+  font.guides.push({ axis: "h", at: Math.round(font.metrics.capHeight / 2) * font.cell, color: font.view.guideColor });
 }, null);
 bind("guideAddV", "click", () => {
   font.view.userGuides = true;
-  font.guides.push({ axis: "v", at: Math.round(glyph().cols * font.cell / 2) });
+  font.guides.push({ axis: "v", at: Math.round(glyph().cols * font.cell / 2), color: font.view.guideColor });
 }, null);
+$("guideColors").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-color]");
+  if (!b) return;
+  font.view.guideColor = b.dataset.color;
+  syncControls();
+});
 bind("guidesClear", "click", () => { font.guides = []; }, null);
 bind("guides", "change", (t) => { font.view.guides = t.checked; }, null);
 bind("gridOpacity", "input", (t) => { font.view.gridOpacity = t.value / 100; }, null);

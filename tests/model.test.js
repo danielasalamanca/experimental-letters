@@ -293,6 +293,8 @@ test("new blank fonts use the free grid; the default font keeps squares; older o
 
 test("guides are kept, and invalid ones dropped", () => {
   const font = normalizeFont({ ...createFont(), guides: [{ axis: "h", at: 250 }, { axis: "x", at: 1 }, { axis: "v", at: "a" }, null, { axis: "v", at: -30 }] });
-  assert.deepEqual(font.guides, [{ axis: "h", at: 250 }, { axis: "v", at: -30 }]);
+  assert.deepEqual(font.guides, [{ axis: "h", at: 250, color: "#00a6d6" }, { axis: "v", at: -30, color: "#00a6d6" }]);
+  const colored = normalizeFont({ ...createFont(), guides: [{ axis: "h", at: 1, color: "#e0338f" }, { axis: "h", at: 2, color: "red" }] });
+  assert.deepEqual(colored.guides.map((g) => g.color), ["#e0338f", "#00a6d6"]);
   assert.deepEqual(normalizeFont(createFont()).guides, []);
 });

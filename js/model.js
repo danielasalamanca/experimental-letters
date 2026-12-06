@@ -369,10 +369,11 @@ export function createFont() {
       placeholderWeight: 400, placeholderWidth: 100, placeholderSize: 100,
       gridOpacity: 1,
       userGuides: true,
+      guideColor: "#00a6d6",
       test: { text: "hamburgefonstiv", size: 72, inverted: false },
     },
     // Guides the designer drops on the board: { axis: "h" | "v", at } with
-    // `at` in font units (y for "h", x for "v"). Editor only, never exported.
+    // `at` in font units (y for "h", x for "v") and a `color` from GUIDE_COLORS. Editor only, never exported.
     guides: [],
     kerning: {},
     // Kerning groups by side ({ left: { V: "V", W: "V" }, right: {…} }) and
@@ -743,11 +744,14 @@ export const sameMetrics = (a, b) =>
 
 // Sets one metric (in rows), clamped so the order
 // descender < 0 < xHeight <= capHeight <= ascender always holds.
+// Colors a guide can take (the first is the default), to tell heights apart.
+export const GUIDE_COLORS = ["#00a6d6", "#e0338f", "#7a4dff", "#1fa64a", "#e5383b", "#ff7133"];
+
 export function normalizeGuides(list) {
   if (!Array.isArray(list)) return [];
   return list
     .filter((g) => g && (g.axis === "h" || g.axis === "v") && Number.isFinite(g.at))
-    .map((g) => ({ axis: g.axis, at: g.at }));
+    .map((g) => ({ axis: g.axis, at: g.at, color: GUIDE_COLORS.includes(g.color) ? g.color : GUIDE_COLORS[0] }));
 }
 
 export function setMetric(metrics, name, rows) {
