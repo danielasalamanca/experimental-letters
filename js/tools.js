@@ -199,6 +199,26 @@ export function resizePiece(p, from, to) {
   return q;
 }
 
+// How a box scales when its handle `id` ("t", "bl", "r"…) is dragged to
+// (px, py): the opposite side stays at `fixed`, and a factor is negative only
+// once the pointer crosses it. `keepRatio` applies to the corner handles.
+export function boxScale(from, id, [px, py], keepRatio = false) {
+  const left = id.includes("l"), bottom = id.includes("b");
+  const moveX = left || id.includes("r"), moveY = bottom || id.includes("t");
+  const fixed = [left ? from.x1 : from.x0, bottom ? from.y1 : from.y0];
+  const factor = (at, fix, size, back) => {
+    const dir = (Math.sign(at - fix) || (back ? -1 : 1)) * (back ? -1 : 1);
+    return dir * Math.max(Math.abs(at - fix), 0.1) / (size || 1);
+  };
+  let fx = moveX ? factor(px, fixed[0], from.x1 - from.x0, left) : 1;
+  let fy = moveY ? factor(py, fixed[1], from.y1 - from.y0, bottom) : 1;
+  if (keepRatio && moveX && moveY) {
+    const f = Math.max(Math.abs(fx), Math.abs(fy));
+    fx = Math.sign(fx) * f; fy = Math.sign(fy) * f;
+  }
+  return { fixed, fx, fy };
+}
+
 // Outline contours (see nodes.js). A flip turns a contour around, so it is
 // reversed to keep the ink on the same side of the path.
 export function transformContour(contour, { point, vector }, reverse = false) {

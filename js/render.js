@@ -262,7 +262,7 @@ export function drawGlyph(svg, font, glyph, opts = {}) {
       handle.appendChild(t);
       g.appendChild(handle);
     }
-    const adv = label((sbLeft + sbRight) / 2, gridBottom + cu * 0.45, `avance ${advanceWidth(font, glyph)}`, cu);
+    const adv = label((sbLeft + sbRight) / 2, gridBottom + cu * 0.45, `avance ${Math.round(advanceWidth(font, glyph))}`, cu);
     adv.setAttribute("text-anchor", "middle");
     adv.setAttribute("fill", SIDEBEARING_COLOR);
     if (sbRight - sbLeft > cu * 6) g.appendChild(adv);

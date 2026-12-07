@@ -23,7 +23,7 @@ import { initGuide } from "./guide.js";
 import {
   AXES, axisRows, mirrorKeys, translate, cellsInRect, connectedCells,
   selectionExtras, translateCorner, translatePiece,
-  transformMap, cellsBox, transformCells, transformCorner, transformPiece, resizePiece, resampleCells, stretchPoint, transformContour, outlineBox, flips,
+  transformMap, cellsBox, transformCells, transformCorner, transformPiece, resizePiece, resampleCells, stretchPoint, boxScale, transformContour, outlineBox, flips,
 } from "./tools.js";
 import { squareCorners, effectiveRadii, MAX_RADIUS } from "./outline.js";
 import {
@@ -1815,24 +1815,13 @@ function outlineScaleBox() {
 function dragOutlineScale(evt) {
   const { from, id, orig, targets } = action;
   const left = id.includes("l"), bottom = id.includes("b");
-  const moveX = left || id.includes("r"), moveY = bottom || id.includes("t");
-  const fixed = [left ? from.x1 : from.x0, bottom ? from.y1 : from.y0];
   // Mover's handles sit on the box (offset 0).
   const o = action.offset ?? 0;
   const p = toCells(evt);
   // The pointer is on the handle, which may sit a little outside the corner.
   const px = Math.max(0, p.x + (left ? o : -o)), py = p.y + (bottom ? o : -o);
-  const w = from.x1 - from.x0, h = from.y1 - from.y0;
-  const sx = moveX ? Math.max(Math.abs(px - fixed[0]), 0.1) / (w || 1) : 1;
-  const sy = moveY ? Math.max(Math.abs(py - fixed[1]), 0.1) / (h || 1) : 1;
-  const dirX = moveX ? Math.sign(px - fixed[0]) || (left ? -1 : 1) : 1;
-  const dirY = moveY ? Math.sign(py - fixed[1]) || (bottom ? -1 : 1) : 1;
-  let fx = dirX * sx, fy = dirY * sy;
-  if (evt.shiftKey && moveX && moveY) {
-    const f = Math.max(sx, sy);
-    fx = dirX * f; fy = dirY * f;
-  }
-  if (fx * w + fixed[0] > 24) return;
+  const { fixed, fx, fy } = boxScale(from, id, [px, py], evt.shiftKey);
+  if (Math.max(...[from.x0, from.x1].map((x) => fixed[0] + (x - fixed[0]) * fx)) > 24) return;
   applyOutlineMap(action, {
     point: ([x, y]) => [fixed[0] + (x - fixed[0]) * fx, fixed[1] + (y - fixed[1]) * fy],
     vector: ([x, y]) => [x * fx, y * fy],

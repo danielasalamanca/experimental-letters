@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { axisRows, mirrorKeys, translate, cellsInRect, connectedCells, resizePiece, resampleCells, stretchPoint } from "../js/tools.js";
+import { axisRows, mirrorKeys, translate, cellsInRect, connectedCells, resizePiece, resampleCells, stretchPoint, boxScale } from "../js/tools.js";
 
 const m = { ascender: 15, capHeight: 14, xHeight: 9, descender: -5 };
 const sorted = (a) => [...a].sort();
@@ -145,4 +145,22 @@ test("resampleCells stretches to any size and flips when reversed", () => {
   assert.deepEqual(sorted(resampleCells(["2,3"], { x0: 2, y0: 3, x1: 3, y1: 4 }, { x0: 2, y0: 3, x1: 4, y1: 5 })), ["2,3", "2,4", "3,3", "3,4"]);
   assert.deepEqual(sorted(resampleCells(["2,3"], from, { x0: 4, y0: 3, x1: 2, y1: 4 })), ["3,3"]);
   assert.deepEqual(stretchPoint(from, { x0: 2, y0: 3, x1: 6, y1: 5 })([3, 4]), [4, 5]);
+});
+
+test("dragging a box handle outwards stretches without flipping", () => {
+  const from = { x0: 2, y0: 4, x1: 6, y1: 10 };
+  const outwards = { b: [4, 1], t: [4, 13], l: [0, 7], r: [8, 7], bl: [0, 1], tr: [8, 13] };
+  for (const [id, at] of Object.entries(outwards)) {
+    const { fx, fy } = boxScale(from, id, at);
+    assert.ok(fx >= 1 && fy >= 1, id);
+  }
+  assert.deepEqual(boxScale(from, "b", [4, 1]), { fixed: [2, 10], fx: 1, fy: 1.5 });
+});
+
+test("dragging a box handle past the opposite side flips", () => {
+  const from = { x0: 2, y0: 4, x1: 6, y1: 10 };
+  assert.equal(boxScale(from, "b", [4, 16]).fy, -1);
+  assert.equal(boxScale(from, "t", [4, -2]).fy, -1);
+  assert.equal(boxScale(from, "l", [10, 7]).fx, -1);
+  assert.equal(boxScale(from, "r", [-2, 7]).fx, -1);
 });
