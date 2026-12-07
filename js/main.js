@@ -462,8 +462,21 @@ function letterBox() {
 // A single thing has nothing to line up with but the letter.
 const alignsToLetter = (items) => items.length === 1 || $("alignTo").value === "letter";
 
+// «Mover como grupo»: the chosen shapes or nodes count as one thing, so they
+// keep their places relative to each other.
+function groupedItems() {
+  const target = alignItems(), { items } = target;
+  if (!$("alignGroup").checked || items.length < 2) return target;
+  const box = {
+    x0: Math.min(...items.map((it) => it.box.x0)), x1: Math.max(...items.map((it) => it.box.x1)),
+    y0: Math.min(...items.map((it) => it.box.y0)), y1: Math.max(...items.map((it) => it.box.y1)),
+  };
+  return { ...target, items: [{ keys: items.flatMap((it) => it.keys), box }] };
+}
+
 function updateAlignBox() {
-  const { items } = alignItems();
+  $("alignGroupBox").hidden = alignItems().items.length < 2;
+  const { items } = groupedItems();
   $("alignBox").hidden = !items.length;
   if (!items.length) return;
   $("alignTo").disabled = items.length === 1;
@@ -475,7 +488,7 @@ function updateAlignBox() {
 }
 
 function runAlign(kind) {
-  const target = alignItems(), { items } = target;
+  const target = groupedItems(), { items } = target;
   if (!items.length) return;
   const boxes = items.map((it) => it.box);
   const to = alignsToLetter(items) ? letterBox() : undefined;
@@ -521,6 +534,7 @@ $("alignBox").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-align]");
   if (b) runAlign(b.dataset.align);
 });
+$("alignGroup").addEventListener("change", updateAlignBox);
 $("alignTo").addEventListener("change", (e) => { e.target.dataset.chosen = e.target.value; updateAlignBox(); });
 
 function render(scope = "glyph") {

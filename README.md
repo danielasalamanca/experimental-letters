@@ -124,7 +124,9 @@ grilla:
     espacio entre ellas. Con Mover alinea las formas elegidas (sin selección,
     todas) y con Nodos los nodos elegidos. **Alinear a** la *selección* o a la
     *letra* (su ancho, y de la línea base a la altura x o de mayúsculas). Una
-    pieza o una selección de celdas siempre se alinea a la letra.
+    pieza o una selección de celdas siempre se alinea a la letra. Con **Mover
+    como grupo**, lo elegido se mueve junto (por ejemplo, para centrar los dos
+    nodos de un borde sin que se junten).
   - La herramienta **Esquinas** también funciona en letras editadas con
     nodos: el redondeo queda "vivo" (el nodo sigue en la esquina y el arco
     se aplica encima), así que se puede cambiar o quitar cuando quieras, y
