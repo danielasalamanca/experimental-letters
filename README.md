@@ -119,6 +119,12 @@ grilla:
     - **Intersecar:** deja solo lo que tienen en común.
     - **Excluir:** quita las partes donde se superponen.
     Las curvas se conservan como curvas.
+  - **Alinear** (panel de la derecha), como el de Illustrator: izquierda,
+    centro, derecha, arriba, medio y abajo, y **distribuir** con el mismo
+    espacio entre ellas. Con Mover alinea las formas elegidas (sin selección,
+    todas) y con Nodos los nodos elegidos. **Alinear a** la *selección* o a la
+    *letra* (su ancho, y de la línea base a la altura x o de mayúsculas). Una
+    pieza o una selección de celdas siempre se alinea a la letra.
   - La herramienta **Esquinas** también funciona en letras editadas con
     nodos: el redondeo queda "vivo" (el nodo sigue en la esquina y el arco
     se aplica encima), así que se puede cambiar o quitar cuando quieras, y

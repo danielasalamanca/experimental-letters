@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { axisRows, mirrorKeys, translate, cellsInRect, connectedCells, resizePiece, resampleCells, stretchPoint, boxScale } from "../js/tools.js";
+import { axisRows, mirrorKeys, translate, cellsInRect, connectedCells, resizePiece, resampleCells, stretchPoint, boxScale, alignOffsets, distributeOffsets } from "../js/tools.js";
 
 const m = { ascender: 15, capHeight: 14, xHeight: 9, descender: -5 };
 const sorted = (a) => [...a].sort();
@@ -163,4 +163,20 @@ test("dragging a box handle past the opposite side flips", () => {
   assert.equal(boxScale(from, "t", [4, -2]).fy, -1);
   assert.equal(boxScale(from, "l", [10, 7]).fx, -1);
   assert.equal(boxScale(from, "r", [-2, 7]).fx, -1);
+});
+
+const shapes = [{ x0: 0, y0: 0, x1: 2, y1: 2 }, { x0: 3, y0: 5, x1: 7, y1: 6 }, { x0: 10, y0: 1, x1: 12, y1: 9 }];
+
+test("align moves each box to a side or the middle of the target", () => {
+  assert.deepEqual(alignOffsets(shapes, "left"), [[0, 0], [-3, 0], [-10, 0]]);
+  assert.deepEqual(alignOffsets(shapes, "top"), [[0, 7], [0, 3], [0, 0]]);
+  assert.deepEqual(alignOffsets(shapes, "centerX"), [[5, 0], [1, 0], [-5, 0]]);
+  assert.deepEqual(alignOffsets([shapes[0]], "middle", { x0: 0, y0: 0, x1: 8, y1: 10 }), [[0, 4]]);
+});
+
+test("distribute leaves equal gaps, whatever the order", () => {
+  assert.deepEqual(distributeOffsets(shapes, "x"), [[0, 0], [1, 0], [0, 0]]);
+  assert.deepEqual(distributeOffsets([shapes[2], shapes[0], shapes[1]], "x"), [[0, 0], [0, 0], [1, 0]]);
+  assert.deepEqual(distributeOffsets(shapes.slice(0, 2), "x"), [[0, 0], [0, 0]]);
+  assert.deepEqual(distributeOffsets(shapes.slice(0, 2), "x", { x0: 0, x1: 10 }), [[0, 0], [3, 0]]);
 });

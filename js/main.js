@@ -23,7 +23,7 @@ import { initGuide } from "./guide.js";
 import {
   AXES, axisRows, mirrorKeys, translate, cellsInRect, connectedCells,
   selectionExtras, translateCorner, translatePiece,
-  transformMap, cellsBox, transformCells, transformCorner, transformPiece, resizePiece, resampleCells, stretchPoint, boxScale, transformContour, outlineBox, flips,
+  transformMap, cellsBox, transformCells, transformCorner, transformPiece, resizePiece, resampleCells, stretchPoint, boxScale, alignOffsets, distributeOffsets, transformContour, outlineBox, flips,
 } from "./tools.js";
 import { squareCorners, effectiveRadii, MAX_RADIUS } from "./outline.js";
 import {
@@ -420,6 +420,109 @@ $("sizeRef").addEventListener("click", (e) => {
   updateSizeInfo();
 });
 
+// --- Alinear: shapes, nodes, a piece or the selected cells ---
+// The things to line up, each with its box in cells: whole shapes (Mover;
+// with none chosen, all of them), the chosen nodes (Nodos), or one block (the
+// chosen piece, or the selected cells).
+function alignItems() {
+  const g = glyph();
+  if (g.readOnly) return { items: [] };
+  if (tool === "piece" || tool === "poly") {
+    if (selectedPiece === null || !g.pieces[selectedPiece]) return { items: [] };
+    const { x0, y0, x1, y1 } = normalizePiece(g.pieces[selectedPiece]);
+    return { kind: "piece", items: [{ box: { x0, y0, x1, y1 } }] };
+  }
+  if (tool === "select" && !isNodeGlyph(g)) {
+    return selection.size ? { kind: "cells", items: [{ box: cellsBox([...selection]) }] } : { items: [] };
+  }
+  if (tool !== "move" && tool !== "nodes") return { items: [] };
+  const outline = editableOutline();
+  if (tool === "nodes") {
+    const items = [...nodeSel].map((key) => [key, nodeAtKey(outline, key)]).filter(([, n]) => n)
+      .map(([key, n]) => ({ keys: [key], box: { x0: n.x, y0: n.y, x1: n.x, y1: n.y } }));
+    return { kind: "nodes", items };
+  }
+  const cmds = outlineToCommands(outline);
+  const groups = cmds.length === outline.length ? contourObjects(cmds) : outline.map((_, i) => [i]);
+  const picked = new Set([...nodeSel].map((k) => +k.split(":")[0]));
+  const items = groups.filter((grp) => !picked.size || grp.some((ci) => picked.has(ci))).map((grp) => ({
+    keys: grp.flatMap((ci) => outline[ci].nodes.map((_, ni) => `${ci}:${ni}`)),
+    box: outlineExtent(grp.map((ci) => outline[ci])),
+  }));
+  return { kind: "shapes", items: items.filter((it) => it.keys.length) };
+}
+
+// Alinear a la letra: from its first column to its width, and from the
+// baseline to the x height or the capital height.
+function letterBox() {
+  const [y0, y1] = axisRows("auto", font.metrics, font.active);
+  return { x0: 0, x1: glyph().cols, y0, y1 };
+}
+
+// A single thing has nothing to line up with but the letter.
+const alignsToLetter = (items) => items.length === 1 || $("alignTo").value === "letter";
+
+function updateAlignBox() {
+  const { items } = alignItems();
+  $("alignBox").hidden = !items.length;
+  if (!items.length) return;
+  $("alignTo").disabled = items.length === 1;
+  $("alignTo").options[0].disabled = items.length === 1;
+  if (items.length === 1) $("alignTo").value = "letter";
+  else if ($("alignTo").dataset.chosen !== "letter") $("alignTo").value = "selection";
+  const few = items.length < (alignsToLetter(items) ? 2 : 3);
+  $("distributeX").disabled = $("distributeY").disabled = few;
+}
+
+function runAlign(kind) {
+  const target = alignItems(), { items } = target;
+  if (!items.length) return;
+  const boxes = items.map((it) => it.box);
+  const to = alignsToLetter(items) ? letterBox() : undefined;
+  let offsets = kind === "x" || kind === "y" ? distributeOffsets(boxes, kind, to ?? null) : alignOffsets(boxes, kind, to);
+  // Cells only move by whole cells.
+  if (target.kind === "cells") offsets = offsets.map(([dx, dy]) => [Math.round(dx), Math.round(dy)]);
+  if (offsets.every(([dx, dy]) => Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6)) return;
+  if (target.kind === "cells") return nudge(...offsets[0]);
+  checkpoint();
+  const g = glyph();
+  if (target.kind === "piece") {
+    const [dx, dy] = offsets[0];
+    const partners = mirrorPartners(selectedPiece);
+    // Rounded corners on the piece's nodes go with it.
+    const keys = pieceHandles(g.pieces[selectedPiece]).map((h) => [h, cornerKey(h.x, h.y)]).filter(([, k]) => k in g.corners);
+    const carried = keys.map(([h, k]) => [cornerKey(h.x + dx, h.y + dy), g.corners[k]]);
+    for (const [, k] of keys) delete g.corners[k];
+    for (const [k, v] of carried) g.corners[k] = v;
+    const q = translatePiece(g.pieces[selectedPiece], dx, dy);
+    g.pieces[selectedPiece] = q;
+    for (const p of partners) g.pieces[p.index] = normalizePiece(mirrorPiece(q, p.mirror));
+    render();
+    return;
+  }
+  const outline = ensureOutline();
+  const before = { ...g.corners }, carried = [];
+  items.forEach((it, i) => {
+    const [dx, dy] = offsets[i];
+    for (const key of it.keys) {
+      const n = nodeAtKey(outline, key);
+      const from = cornerKey(n.x, n.y);
+      n.x += dx; n.y += dy;
+      if (from in before) { delete g.corners[from]; carried.push([cornerKey(n.x, n.y), before[from]]); }
+    }
+  });
+  for (const [k, v] of carried) g.corners[k] = v;
+  const right = outlineMaxX(outline);
+  if (right > g.cols) { g.cols = Math.min(24, Math.ceil(right)); syncControls(); }
+  render();
+}
+
+$("alignBox").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-align]");
+  if (b) runAlign(b.dataset.align);
+});
+$("alignTo").addEventListener("change", (e) => { e.target.dataset.chosen = e.target.value; updateAlignBox(); });
+
 function render(scope = "glyph") {
   fitFreeWidth();
   syncSpacing(font);
@@ -448,6 +551,7 @@ function render(scope = "glyph") {
   $("zoomLevel").textContent = Math.round((fitBox.w / (zoomBox ?? fitBox).w) * 100) + "%";
   updateInfo();
   updateSizeInfo();
+  updateAlignBox();
   paintRanges();
   if (scope === "font") renderCharmap();
   else if (scope === "glyph") dependents(font, font.active).forEach(updateThumb);

@@ -887,6 +887,7 @@ dialog.dingbats { max-width: 560px; }
 .guide-del { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: #8a8780; }
 
 .size-box { display: flex; flex-direction: column; gap: 8px; }
+.align-row { display: grid; grid-template-columns: repeat(3, max-content); gap: 4px; }
 .size-title { font-size: 12px; color: #8a8780; }
 .size-grid { display: flex; gap: 12px; align-items: center; }
 .size-ref { display: grid; grid-template-columns: repeat(3, 14px); gap: 8px; padding: 8px; border: 1px solid #d9d6cf; border-radius: 8px; background: #fff; }

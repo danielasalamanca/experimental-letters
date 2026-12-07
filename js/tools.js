@@ -219,6 +219,44 @@ export function boxScale(from, id, [px, py], keepRatio = false) {
   return { fixed, fx, fy };
 }
 
+// Alinear, as in Illustrator. Boxes are { x0, y0, x1, y1 }, y up; both
+// functions give the [dx, dy] that moves each box.
+const around = (boxes) => ({
+  x0: Math.min(...boxes.map((b) => b.x0)), x1: Math.max(...boxes.map((b) => b.x1)),
+  y0: Math.min(...boxes.map((b) => b.y0)), y1: Math.max(...boxes.map((b) => b.y1)),
+});
+
+// `kind`: "left", "centerX", "right", "top", "middle" or "bottom", against
+// `to` (by default the box around them all).
+export function alignOffsets(boxes, kind, to = around(boxes)) {
+  return boxes.map((b) => {
+    if (kind === "left") return [to.x0 - b.x0, 0];
+    if (kind === "right") return [to.x1 - b.x1, 0];
+    if (kind === "centerX") return [(to.x0 + to.x1 - b.x0 - b.x1) / 2, 0];
+    if (kind === "bottom") return [0, to.y0 - b.y0];
+    if (kind === "top") return [0, to.y1 - b.y1];
+    return [0, (to.y0 + to.y1 - b.y0 - b.y1) / 2];
+  });
+}
+
+// Equal gaps between neighbours along "x" or "y". The first and last stay
+// put, or reach the ends of `to` when given.
+export function distributeOffsets(boxes, axis, to = null) {
+  const lo = `${axis}0`, hi = `${axis}1`;
+  const offsets = boxes.map(() => [0, 0]);
+  if (boxes.length < (to ? 2 : 3)) return offsets;
+  const order = boxes.map((_, i) => i).sort((a, b) => boxes[a][lo] + boxes[a][hi] - boxes[b][lo] - boxes[b][hi]);
+  const start = to ? to[lo] : boxes[order[0]][lo];
+  const end = to ? to[hi] : boxes[order.at(-1)][hi];
+  const gap = (end - start - boxes.reduce((sum, b) => sum + b[hi] - b[lo], 0)) / (boxes.length - 1);
+  let at = start;
+  for (const i of order) {
+    offsets[i][axis === "x" ? 0 : 1] = at - boxes[i][lo];
+    at += boxes[i][hi] - boxes[i][lo] + gap;
+  }
+  return offsets;
+}
+
 // Outline contours (see nodes.js). A flip turns a contour around, so it is
 // reversed to keep the ink on the same side of the path.
 export function transformContour(contour, { point, vector }, reverse = false) {
