@@ -6,11 +6,11 @@
   <title>Experimental Letters</title>
   <!-- Black icon on light systems, acid icon on dark ones. Swapped by script:
        not every browser honors `media` on icons (Safari ignores it). -->
-  <link rel="icon" type="image/png" href="favicon-light.png?v=141" id="favicon">
+  <link rel="icon" type="image/png" href="favicon-light.png?v=142" id="favicon">
   <script>
     (() => {
       const dark = matchMedia("(prefers-color-scheme: dark)");
-      const set = () => { document.getElementById("favicon").href = dark.matches ? "favicon.png?v=141" : "favicon-light.png?v=141"; };
+      const set = () => { document.getElementById("favicon").href = dark.matches ? "favicon.png?v=142" : "favicon-light.png?v=142"; };
       set();
       dark.addEventListener("change", set);
     })();
@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&family=Familjen+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
-  <link rel="stylesheet" href="style.css?v=141">
+  <link rel="stylesheet" href="style.css?v=142">
 </head>
 <body data-mtab="draw">
   <script>document.body.dataset.view = { "#editor": "editor", "#pruebas": "specimen" }[location.hash] ?? "home";</script>
@@ -43,7 +43,7 @@
 
   <main class="home" id="home" aria-label="Inicio">
     <div class="home-head">
-      <h1 class="brand"><img class="wordmark" src="img/wordmark.svg?v=141" width="461" height="33" alt="Experimental Letters"></h1>
+      <h1 class="brand"><img class="wordmark" src="img/wordmark.svg?v=142" width="461" height="33" alt="Experimental Letters"></h1>
       <div class="home-actions">
         <button id="newFont" type="button" class="primary" title="Empieza una tipografía nueva; las demás quedan guardadas">+ Nueva tipografía</button>
         <button id="homeOpen" type="button" title="Abre un proyecto .json como una tipografía nueva de tu biblioteca">Abrir archivo .json</button>
@@ -157,6 +157,7 @@
           <button id="toolNodes" type="button" class="tool" title="Nodos (A): mueve los puntos de la letra como en Illustrator (para mover, estirar o girar figuras enteras usa Mover). Arrastra un borde para curvarlo; doble clic en el borde agrega un nodo; doble clic en un nodo lo alterna entre esquina y curva. En una esquina redondeada, arrastrar su nodo verde cambia el radio; con Alt la convierte en nodos libres">Nodos<kbd>A</kbd></button>
           <button id="toolMove" type="button" class="tool" title="Mover (V): elige una figura entera y arrástrala. Los cuadros del borde la estiran (Shift: proporcional) y el círculo de arriba la gira (Shift: pasos de 15°). Flechas: mueve; Supr: la borra">Mover<kbd>V</kbd></button>
           <button id="toolPen" type="button" class="tool" title="Pluma (P en la grilla libre): clic para un punto de esquina, arrastra para sacar manijas y crear curvas; cierra la figura con un clic en el primer punto. Un contorno dentro de otro se vuelve contraforma. En la grilla libre las figuras quedan separadas: «Unir» (buscatrazos) las junta">Pluma<kbd></kbd></button>
+          <button id="toolKnife" type="button" class="tool" title="Cuchilla (C): arrastra una línea de lado a lado para cortar la letra, como en Glyphs. Shift: en ángulos de 45°; Alt: puntos más finos. Después, con Mover, puedes separar las partes">Cuchilla<kbd>C</kbd></button>
           <button id="toolCorner" type="button" class="tool" title="Esquinas (E): clic en una esquina para redondearla, o arrástrala; Shift + clic la deja en punta">Esquinas<kbd>E</kbd></button>
           <button id="toolPiece" type="button" class="tool" title="Piezas (P): arrastra de un punto a otro para agregar o recortar triángulos, curvas, elipses y cápsulas">Piezas<kbd>P</kbd></button>
           <button id="toolPoly" type="button" class="tool" title="Polígono (G): haz clic en puntos de la grilla para unirlos y formar una figura; luego redondea sus vértices con Esquinas">Polígono<kbd>G</kbd></button>
@@ -251,6 +252,7 @@
           <span class="hint-inline" id="boldHint"></span>
           <span class="hint-inline" id="polyHint"></span>
           <span class="hint-inline" id="penHint"></span>
+          <span class="hint-inline" id="knifeHint">Arrastra una línea que atraviese la forma para cortarla · Shift: en ángulos de 45° · Alt: puntos más finos · Esc: cancelar</span>
           <span class="hint-inline" id="cornerHint">Clic en una esquina para redondearla · arrástrala para elegir el radio · Shift + clic: en punta</span>
           <span class="hint-inline" id="pieceHint">Arrastra de un punto a otro (Shift: ancho = alto · Alt: medias celdas) · arrastra sus nodos para ajustarla · arrastra una esquina (círculo) para agrandarla (Shift: proporcional)</span>
         </div>
@@ -707,7 +709,7 @@
       </ol>
       <h4>Atajos</h4>
       <dl class="shortcuts">
-        <dt>B · V · A · E · P · G</dt><dd>Dibujar · Seleccionar · Nodos · Esquinas · Piezas · Polígono</dd>
+        <dt>B · V · A · E · P · G · C</dt><dd>Dibujar · Seleccionar · Nodos · Esquinas · Piezas · Polígono · Cuchilla</dd>
         <dt>R · Shift + R</dt><dd>Girar 90° a la derecha · a la izquierda (lo seleccionado o toda la letra)</dd>
         <dt>Shift + H · Shift + V</dt><dd>Espejar izquierda–derecha · arriba–abajo</dd>
         <dt>M</dt><dd>Cambiar entre el máster Regular y el grueso</dd>
@@ -806,35 +808,36 @@
   <script type="importmap">
     {
       "imports": {
-        "./js/autokern.js": "./js/autokern.js?v=141",
-        "./js/charset.js": "./js/charset.js?v=141",
-        "./js/geometry.js": "./js/geometry.js?v=141",
-        "./js/model.js": "./js/model.js?v=141",
-        "./js/render.js": "./js/render.js?v=141",
-        "./js/tools.js": "./js/tools.js?v=141",
-        "./js/library.js": "./js/library.js?v=141",
-        "./js/history.js": "./js/history.js?v=141",
-        "./js/pieces.js": "./js/pieces.js?v=141",
-        "./js/serifs.js": "./js/serifs.js?v=141",
-        "./js/nodes.js": "./js/nodes.js?v=141",
-        "./js/shapes.js": "./js/shapes.js?v=141",
-        "./js/vendor/clipper.js": "./js/vendor/clipper.js?v=141",
-        "./js/outline.js": "./js/outline.js?v=141",
-        "./js/otf.js": "./js/otf.js?v=141",
-        "./js/masters.js": "./js/masters.js?v=141",
-        "./js/variable.js": "./js/variable.js?v=141",
-        "./js/woff.js": "./js/woff.js?v=141",
-        "./js/preflight.js": "./js/preflight.js?v=141",
-        "./js/export.js": "./js/export.js?v=141",
-        "./js/testbar.js": "./js/testbar.js?v=141",
-        "./js/guide.js": "./js/guide.js?v=141",
-        "./js/home.js": "./js/home.js?v=141",
-        "./js/specimen.js": "./js/specimen.js?v=141",
-        "./js/vendor/opentype.min.js": "./js/vendor/opentype.min.js?v=141"
+        "./js/autokern.js": "./js/autokern.js?v=142",
+        "./js/charset.js": "./js/charset.js?v=142",
+        "./js/geometry.js": "./js/geometry.js?v=142",
+        "./js/model.js": "./js/model.js?v=142",
+        "./js/render.js": "./js/render.js?v=142",
+        "./js/tools.js": "./js/tools.js?v=142",
+        "./js/library.js": "./js/library.js?v=142",
+        "./js/history.js": "./js/history.js?v=142",
+        "./js/pieces.js": "./js/pieces.js?v=142",
+        "./js/serifs.js": "./js/serifs.js?v=142",
+        "./js/nodes.js": "./js/nodes.js?v=142",
+        "./js/knife.js": "./js/knife.js?v=142",
+        "./js/shapes.js": "./js/shapes.js?v=142",
+        "./js/vendor/clipper.js": "./js/vendor/clipper.js?v=142",
+        "./js/outline.js": "./js/outline.js?v=142",
+        "./js/otf.js": "./js/otf.js?v=142",
+        "./js/masters.js": "./js/masters.js?v=142",
+        "./js/variable.js": "./js/variable.js?v=142",
+        "./js/woff.js": "./js/woff.js?v=142",
+        "./js/preflight.js": "./js/preflight.js?v=142",
+        "./js/export.js": "./js/export.js?v=142",
+        "./js/testbar.js": "./js/testbar.js?v=142",
+        "./js/guide.js": "./js/guide.js?v=142",
+        "./js/home.js": "./js/home.js?v=142",
+        "./js/specimen.js": "./js/specimen.js?v=142",
+        "./js/vendor/opentype.min.js": "./js/vendor/opentype.min.js?v=142"
       }
     }
   </script>
-  <script type="module" src="js/main.js?v=141"></script>
+  <script type="module" src="js/main.js?v=142"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "1275bbe888994a72a7b5b614a06eb560"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

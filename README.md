@@ -190,6 +190,13 @@ grilla:
   esquina vecina, y en estilo contorno para que el trazo quepa. Respeta el
   espejo, y las letras compuestas (á, ñ…) heredan las esquinas de sus
   componentes.
+- **Cuchilla (C):** como en Glyphs, arrastra una línea de lado a lado para
+  cortar la letra: cada forma que atraviesa queda partida en formas cerradas,
+  y las curvas se conservan. El corte no deja separación; con **Mover** (V)
+  apartas las partes. Los extremos se pegan a la grilla (con **Alt**, más
+  fino), **Shift** mantiene la línea en ángulos de 45° y **Esc** cancela. Si
+  el espejo está activo, el corte también se refleja. Una letra dibujada en la
+  grilla pasa a editarse con nodos (**Volver a la grilla** lo deshace).
 - **Polígono (G):** une puntos de la grilla para formar una figura, en
   cualquier tipo de grilla. Haz clic en los puntos que quieres unir (con
   **Shift**, medias celdas) y ciérrala con un clic en el primero, doble clic,

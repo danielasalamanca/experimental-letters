@@ -30,6 +30,7 @@ import {
   commandsToOutline, outlineToCommands, cloneOutline, splitSegment, toggleSmooth, deleteNodes,
   nearestSegment, snapToGrid, isSmooth, straightenCurves, outlineMaxX, outlineExtent,
 } from "./nodes.js";
+import { knifeCut } from "./knife.js";
 import { ownContours, glyphRawContours, componentContours, glyphFinalContours, inkBox } from "./shapes.js";
 import {
   refreshBold, makeBold, copyRegular, masterPair, pureComposite, boldGlyph, normalizeAxis, instances, weightName,
@@ -648,6 +649,7 @@ function decorate() {
     syncPolyBar();
   }
   if (tool === "pen") { drawNodeMarkers(layer, { ghost: true }); drawPenDraft(layer); syncPenHint(); }
+  if (tool === "knife") { drawNodeMarkers(layer, { ghost: true }); drawKnife(layer); }
   if (tool === "nodes") drawNodeMarkers(layer);
   if (tool === "move") drawMoveBox(layer);
   if (selectedComponent() && (tool === "select" || tool === "nodes")) drawComponentBox(layer);
@@ -946,6 +948,8 @@ function setTool(next) {
     next = tool === "corner" ? "draw" : tool;
   }
   tool = next;
+  $("toolKnife").classList.toggle("active", tool === "knife");
+  $("knifeHint").hidden = tool !== "knife";
   $("toolPen").classList.toggle("active", tool === "pen");
   $("penHint").hidden = tool !== "pen";
   $("toolPoly").classList.toggle("active", tool === "poly");
@@ -1254,6 +1258,13 @@ board.addEventListener("pointerdown", (evt) => {
 
   if (tool === "pen") { penPress(evt); return; }
 
+  if (tool === "knife") {
+    const { x, y } = toCells(evt);
+    const at = pieceSnap(x, y, evt);
+    action = { type: "knife", a: at, b: at };
+    return;
+  }
+
   if (tool === "poly") {
     // A click adds a point; dragging a node of a polygon already placed
     // moves it instead.
@@ -1419,6 +1430,10 @@ window.addEventListener("pointermove", (evt) => {
       dragSelScale(evt);
       break;
     }
+    case "knife": {
+      dragKnife(evt);
+      break;
+    }
     case "penDrag": {
       penDragTo(evt);
       break;
@@ -1505,6 +1520,7 @@ window.addEventListener("pointerup", () => {
   }
   if (done.type === "refMove") { render("glyph"); return; }
   if (done.type === "polyPress") { polyAdd(done.at); return; }
+  if (done.type === "knife") { endKnife(done); return; }
   if (done.type === "penDrag") { if (done.closing) finishPen(); else render(null); return; }
   if (done.type === "component") { renderComponents(); render(done.moved ? "glyph" : null); return; }
   if (done.type === "pan") return;
@@ -2564,6 +2580,74 @@ function joinOutline(piece) {
   render();
 }
 
+// --- Knife ("Cuchilla"): drag a line across the letter to cut it ---
+// The ends snap like a piece's (Alt: finer); Shift keeps the line at steps of
+// 45°. The letter becomes a node outline.
+function dragKnife(evt) {
+  const { x, y } = toCells(evt);
+  let b = pieceSnap(x, y, evt);
+  if (evt.shiftKey) {
+    const [dx, dy] = constrain([x - action.a[0], y - action.a[1]]);
+    b = [action.a[0] + dx, action.a[1] + dy];
+  }
+  action.b = b;
+  render(null);
+}
+
+// The cut line and, with the mirror on, its reflections.
+function knifeLines({ a, b }) {
+  const g = glyph();
+  const [lo, hi] = axisRows(font.view.mirrorAxis, font.metrics, font.active);
+  let lines = [[a, b]];
+  const reflect = (map) => { lines = [...lines, ...lines.map((line) => line.map(map))]; };
+  if (font.view.mirrorH) reflect(([x, y]) => [g.cols - x, y]);
+  if (font.view.mirrorV) reflect(([x, y]) => [x, lo + hi - y]);
+  // A line that is its own reflection cuts only once.
+  const id = (line) => line.map((p) => p.map((v) => v.toFixed(3)).join()).sort().join(" ");
+  return [...new Map(lines.map((line) => [id(line), line])).values()];
+}
+
+function endKnife(done) {
+  // A click without dragging cuts nothing.
+  if (Math.hypot(done.b[0] - done.a[0], done.b[1] - done.a[1]) < pxToCells(4)) { render(null); return; }
+  let outline = editableOutline();
+  let cut = false;
+  for (const [a, b] of knifeLines(done)) {
+    const result = knifeCut(outline, a, b);
+    if (result) { outline = result.outline; cut = true; }
+  }
+  if (!cut) {
+    render(null);
+    toast("La línea tiene que atravesar la forma de lado a lado.");
+    return;
+  }
+  checkpoint();
+  const g = glyph();
+  const wasGrid = !g.outline;
+  g.outline = outline;
+  nodeSel.clear();
+  if (wasGrid) { syncGlyphPanel(); syncToolbar(); }
+  render();
+  toast(wasGrid && !isFreeGrid()
+    ? "Cortada. Ahora la letra se edita con nodos; «Volver a la grilla» (panel Glifo) la devuelve."
+    : "Cortada. Con Mover (V) puedes separar las partes.");
+}
+
+function drawKnife(layer) {
+  if (action?.type !== "knife") return;
+  const cu = font.cell;
+  const px = 1 / board.getScreenCTM().a;
+  for (const [a, b] of knifeLines(action)) {
+    layer.appendChild(el("line", {
+      x1: a[0] * cu, y1: -a[1] * cu, x2: b[0] * cu, y2: -b[1] * cu,
+      stroke: "#2f80ed", "stroke-width": 1.5, "stroke-dasharray": "6 4", "vector-effect": "non-scaling-stroke",
+    }));
+    for (const [x, y] of [a, b]) {
+      layer.appendChild(el("circle", { cx: x * cu, cy: -y * cu, r: 3.5 * px, fill: "#2f80ed" }));
+    }
+  }
+}
+
 // --- Pen tool: click for corner points, drag for curve handles ---
 // Closing the figure joins it to the letter: a contour drawn inside the ink
 // becomes a counter (opposite direction), otherwise it adds ink, so the
@@ -3218,9 +3302,10 @@ $("toolSelect").addEventListener("click", () => setTool("select"));
 $("toolCorner").addEventListener("click", () => setTool("corner"));
 $("toolPiece").addEventListener("click", () => setTool("piece"));
 $("toolPen").addEventListener("click", () => setTool("pen"));
+$("toolKnife").addEventListener("click", () => setTool("knife"));
 $("toolNodes").addEventListener("click", () => setTool("nodes"));
 $("toolMove").addEventListener("click", () => setTool("move"));
-for (const id of ["toolCorner", "toolPiece", "toolPen", "toolPoly"]) $(id).addEventListener("click", showHints);
+for (const id of ["toolCorner", "toolPiece", "toolPen", "toolPoly", "toolKnife"]) $(id).addEventListener("click", showHints);
 $("nodeAdd").addEventListener("click", () => setNodeAdd(!nodeAddMode));
 $("shapeRect").addEventListener("click", () => setShapeMode(shapeMode === "rect" ? null : "rect"));
 $("shapeEllipse").addEventListener("click", () => setShapeMode(shapeMode === "ellipse" ? null : "ellipse"));
@@ -3349,7 +3434,7 @@ function syncToolbar() {
     // Free grid has no cells to draw or select: the buttons aren't offered.
     $(id).hidden = isFreeGrid();
   }
-  if (nodesOnly && !["nodes", "move", "pen", "corner", "poly", "piece"].includes(tool)) setTool("nodes");
+  if (nodesOnly && !["nodes", "move", "pen", "corner", "poly", "piece", "knife"].includes(tool)) setTool("nodes");
   // On the free grid P is the pen (Shift + P, pieces) and V the move tool.
   const free = isFreeGrid();
   $("toolPen").querySelector("kbd").textContent = free ? "P" : "";
@@ -3680,6 +3765,7 @@ window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (!mod && tool === "poly" && polyDraft && polyKey(k)) { e.preventDefault(); return; }
   if (!mod && tool === "pen" && penDraft && penKey(k)) { e.preventDefault(); return; }
+  if (k === "escape" && action?.type === "knife") { action = null; frozenBounds = null; render(null); return; }
   if (mod) {
     if (k === "z" && tool === "pen" && penDraft && !e.shiftKey) { e.preventDefault(); penKey("backspace"); }
     else if (k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
@@ -3738,6 +3824,7 @@ window.addEventListener("keydown", (e) => {
   else if (k === "e") setTool("corner");
   else if (k === "p") setTool(isFreeGrid() && !e.shiftKey ? "pen" : "piece");
   else if (k === "g") setTool("poly");
+  else if (k === "c") setTool("knife");
   else if (k === "a") setTool("nodes");
   else if (k === "r") transformShape(e.shiftKey ? "ccw" : "cw");
   else if (e.shiftKey && k === "h") transformShape("h");

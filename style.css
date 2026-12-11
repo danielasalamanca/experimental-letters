@@ -383,7 +383,7 @@ body.master-bold .board-card { box-shadow: 0 0 0 2px var(--fg); }
 #board .sb-label { cursor: ew-resize; }
 #board[data-tool="select"], #board[data-tool="nodes"] { cursor: default; }
 #board[data-tool="corner"] { cursor: pointer; }
-#board[data-tool="piece"], #board[data-tool="pen"], #board.drawing-shape { cursor: crosshair; }
+#board[data-tool="piece"], #board[data-tool="pen"], #board[data-tool="knife"], #board.drawing-shape { cursor: crosshair; }
 #board.adding-node { cursor: copy; }
 #board.pan-ready, #board.pan-ready * { cursor: grab; }
 #board.panning, #board.panning * { cursor: grabbing; }

@@ -43,6 +43,8 @@ When checking changes in the browser, prefer `http://127.0.0.1:8123` over `local
 
 **Nodes (`js/nodes.js`).** Converts contours ⇄ editable outlines (`{ closed, nodes: [{ x, y, in, out }] }`, handles relative). Once a glyph has an `outline`, grid tools (Dibujar, Seleccionar) are disabled for it; Piezas/Polígono then join their figure into the outline via the pathfinder instead of creating pieces.
 
+**Knife (`js/knife.js`).** Cuts node outlines along a segment, shape by shape (an outer contour with its holes), splitting Béziers exactly; the pieces touch along the cut, so the ink is unchanged until they are moved.
+
 **Masters (`js/masters.js`, `js/variable.js`).** `glyph.bold` is a full glyph of its own; while `auto` it's the Regular thickened (`makeBold`: `axis.thicken` on vertical strokes, `axis.contrast` times that on horizontal ones, and points on the metric lines keep their height). An automatic master is remade when its `source` (the Regular's drawing plus those settings) changes. Interpolation needs compatible contours (same points, same order), which masters.js enforces. `variable.js` writes a TrueType variable font (glyf + gvar + fvar) by hand; `otf.js` builds CFF .otf with opentype.js (`js/vendor/`) and writes the GPOS kerning table itself; `woff.js` wraps either as WOFF 1.0 (zlib; WOFF2 would need Brotli, which browsers can't compress with).
 
 **Export checks and font tables.** `preflight.js` decides which glyphs go into a font file (blank or half-drawn composites are left out) and what to warn about. `setMetrics` and `styleNames` in `otf.js` write line metrics, style bits and names for both the .otf and the variable .ttf.
